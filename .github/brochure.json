@@ -1,0 +1,63 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindattic/MindAttic.Agency/main/shared/brochure/brochure.schema.json",
+  "kind": "app",
+  "tagline": "Drop in a book. Get a course out.",
+  "summary": "Tutor turns books and documents into structured courses: a multi-LLM pipeline builds a knowledge graph from the source, then lessons, quizzes grounded in the text, a final exam and a certificate, all packaged as a portable bundle.",
+  "pitchTitle": "From PDF to first lesson, with no authoring in between",
+  "pitch": [
+    "Hand Tutor an EPUB, a PDF, a Word file or a Project Gutenberg ID, and it does the work a course designer would: it parses and chunks the text, extracts the concepts in every passage, correlates them into one knowledge graph, and lays out a learning path of ordered lessons, sections and quiz questions.",
+    "What you learn comes from the book, not from a model's imagination. Every section and every quiz is grounded by retrieval on the source through embeddings, so the questions test what the author actually wrote.",
+    "You pay for the LLM pipeline once. A finished course is a single `.tutor` bundle with its concept maps, structure and embeddings inside, and it installs on another machine in about a second without a single model call. Ten ready-made courses, from Moby Dick to Dracula, ship in the repo.",
+    "Click through it in the Blazor web app or script it from the `tutor` CLI: both front doors share one engine and one data folder, so a course built in one opens in the other straight away."
+  ],
+  "audience": [
+    { "title": "Self-directed learners", "text": "Turn the book you mean to master into lessons that unlock as you show you understand them, ending in an exam and a certificate." },
+    { "title": "Teachers and course authors", "text": "Start from your own documents and get a structured learning path and grounded quiz questions without writing them by hand." },
+    { "title": "Readers of the classics", "text": "Install one of ten bundled Project Gutenberg courses and start studying in seconds." },
+    { "title": "Developers who like a CLI", "text": "Batch-build courses, export and install bundles, and manage key pools from scripts, with the same engine the web app uses." }
+  ],
+  "features": [
+    { "title": "Ingest almost anything", "text": "Plain text, Markdown, HTML, EPUB, PDF, DOCX, plus DOC, RTF and ODT through LibreOffice and MOBI and AZW through Calibre. Missing helpers fail cleanly with install instructions." },
+    { "title": "Reads scanned PDFs", "text": "Tesseract OCR picks up scanned pages, and if the native libraries are missing Tutor falls back to text-only extraction instead of crashing." },
+    { "title": "A real knowledge graph", "text": "Concepts are extracted per chunk, correlated across every resource with LSH and SimHash, merged, expanded, and stray concepts are relinked before the course is laid out." },
+    { "title": "Grounded quizzes", "text": "Section quizzes are pre-generated and bundled, or generated live from the concept maps, and retrieval on the source keeps them honest." },
+    { "title": "Mastery-gated learning", "text": "Per-user progress unlocks the next lesson only when you have shown mastery, and a passed final exam issues a course certificate." },
+    { "title": "Portable `.tutor` bundles", "text": "Export a course with its embeddings to one file. Install validates the format, SHA-256 and entry paths, upgrades newer versions, refuses older ones, and never re-runs the pipeline." },
+    { "title": "A library you control", "text": "The `/library` page lists installed courses and re-shares the exact bundle each came from. Admins upload, unload, load or remove courses, authorized on the server." },
+    { "title": "Pick your model", "text": "Claude by default, or OpenAI, DeepSeek or Gemini for a single run with `--llm`. Each provider can hold a pool of your own keys with failover on auth, rate-limit or server errors." },
+    { "title": "Gutenberg on tap", "text": "`tutor gutenberg <id>` fetches and builds any Project Gutenberg work; `tutor gutenberg-top` builds the current most-read books and reports time, calls and estimated cost per stage." }
+  ],
+  "stepsTitle": "How a book becomes a course",
+  "steps": [
+    { "title": "Bring a source", "text": "Import a local file, a folder of files with a manifest, or a Project Gutenberg ID." },
+    { "title": "Build the graph", "text": "Tutor parses, chunks and embeds the text, extracts a concept map per passage and correlates them into a knowledge graph." },
+    { "title": "Lay out the path", "text": "Ordered lessons and sections are generated from the graph, with quiz questions baked in and grounded by retrieval." },
+    { "title": "Learn and share", "text": "Work the lessons, pass the final exam, and export the course as a `.tutor` bundle anyone can install in a second." }
+  ],
+  "quickstart": {
+    "title": "Install a bundled course in a minute",
+    "text": "You need the .NET 10 SDK and at least one LLM key in MindAttic.Vault (OpenAI for embeddings). The web app's sign-in uses SQL Server through `ConnectionStrings:TutorAuth`.",
+    "lang": "powershell",
+    "code": "git clone https://github.com/mindattic/Tutor.git\ncd Tutor\ndotnet build Tutor.slnx\ndotnet run --project Tutor.Cli -- install \"Courses/Treasure Island.tutor\"\ndotnet run --project Tutor.Cli -- list\ndotnet run --project Tutor.Blazor"
+  },
+  "stack": ["C#", ".NET 10", "Blazor Server", "CLI", "MCP", "PdfPig", "Tesseract OCR", "SQL Server", "NUnit", "Cypress"],
+  "ecosystem": {
+    "text": [
+      "Tutor rides on the family's shared plumbing. MindAttic.Legion carries every model call with its retries and circuit breaking, so pipeline code never touches a vendor SDK. MindAttic.Vault resolves the API keys, the same ones every other MindAttic app uses, and MindAttic.Authentication provides sign-in with Argon2id hashing and session expiry.",
+      "Its parsing layer is a reusable package of its own, `Tutor.Ingestion`, which Gadfly also consumes. A stdio MCP server, `Tutor.Mcp`, lets an assistant rotate Tutor's key pools without a human at the keyboard."
+    ],
+    "related": [
+      { "name": "MindAttic.Legion", "text": "LLM transport, retries and circuit breaking" },
+      { "name": "MindAttic.Vault", "text": "Keys and settings for every app" },
+      { "name": "MindAttic.Authentication", "text": "Sign-in, hashing and sessions" },
+      { "name": "Gadfly", "text": "Also built on Tutor's ingestion package" }
+    ]
+  },
+  "status": {
+    "stage": "Active development",
+    "headline": "The engine works end to end; 1.0 is about many learners and in-app building",
+    "text": "The full pipeline, bundle export and install, the course lifecycle and ten shipped courses are done, and the lifecycle is pinned by tests. The road to 1.0 runs Tutor locally against local SQL, gives every signed-in user their own progress, quizzes and certificates, lets an author upload a document and build a course in the web app, fixes the open bugs from recent hunts and adds tests where data loss would hurt most.",
+    "milestone": "Tutor 1.0 Local Release: two users each upload, build and study a course in the web app with separate progress."
+  },
+  "callToAction": "Turn your next book into a course"
+}
