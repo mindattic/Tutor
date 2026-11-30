@@ -1,12 +1,13 @@
----
+﻿---
 layer: release
 status: living
 ---
-# Tutor — Release charter
+# Tutor â€” Release charter
 
 > The one finish line this repo is working toward. Every open ticket in this repo sits under one of the epics
 > below, and every epic is part of the milestone. Work that does not fit is out of scope until this milestone is
-> reached (owner, 2026-11-27, MAT-T319).
+> reached (owner, 2026-11-27, MAT-T319). The complete product, every story built or planned, is in `docs/SPEC.md`;
+> this charter is its first unbuilt slice. MS-96 and MS-97 follow it (SPEC §7).
 
 ## 1. What this is
 Tutor turns books and documents into structured courses (concept graph, learning path, grounded quizzes, final
@@ -26,33 +27,29 @@ portable `.tutor` bundle.
 
 ## 3. Done when (acceptance checks)
 Each line is also a `tickets milestone check` (build | exists | harness | signoff).
-1. build — `dotnet build Tutor.slnx` builds clean on main.
-2. exists — `R:\MindAttic\Apps\Tutor\Release` holds a deployed Tutor that starts against local SQL.
-3. signoff — the owner, signed in as two different users, uploads a document, builds a course from it in the web
+1. build â€” `dotnet build Tutor.slnx` builds clean on main.
+2. exists â€” `R:\MindAttic\Apps\Tutor\Release` holds a deployed Tutor that starts against local SQL.
+3. signoff â€” the owner, signed in as two different users, uploads a document, builds a course from it in the web
    app, and works a lesson, quiz and final exam with separate progress for each user.
 
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | TUT-T157 Local runtime | Runs from R: on local SQL, no Azure config, docs match | TUT-T162 Local SQL config (990), TUT-T163 Deploy to R: (980), TUT-T164 Local docs (970) |
-| 800 | TUT-T158 Open bug fixes | The concrete bugs from the last bug hunts, fixed | TUT-T165 Admin page safety (890), TUT-T166 Learner UI errors (880), TUT-T167 Storage and concurrency (870), TUT-T168 Service robustness (860) |
-| 700 | TUT-T159 Per-user learning state | Each signed-in user keeps their own progress, quiz, lesson, course and certificate | TUT-T169 Per-user progress and quiz (790), TUT-T170 Per-user session state (780) |
-| 600 | TUT-T160 In-app course building | Upload a document and build and monitor a course in the web app | TUT-T171 Web document upload (690), TUT-T172 Build progress in web (680) |
-| 500 | TUT-T161 Engine test coverage | NUnit tests where data loss or a stalled build would hurt most | TUT-T173 Key failover tests (590), TUT-T174 Queue tests (580), TUT-T175 Learner data tests (570), TUT-T176 Bundle path tests (560) |
+| 1000 | TUT-T157 Local runtime | Runs from R: on local SQL, no Azure config, docs match | TUT-T162 Local SQL config (1090), TUT-T163 Deploy to R: (1080), TUT-T164 Local docs (1070) |
+| 900 | TUT-T158 Open bug fixes | The concrete bugs from the last bug hunts, fixed | TUT-T165 Admin page safety (990), TUT-T166 Learner UI errors (980), TUT-T167 Storage and concurrency (970), TUT-T168 Service robustness (960) |
+| 800 | TUT-T159 Per-user learning state | Each signed-in user keeps their own progress, quiz, lesson, course and certificate | TUT-T169 Per-user progress and quiz (890), TUT-T170 Per-user session state (880) |
+| 700 | TUT-T160 In-app course building | Upload a document and build and monitor a course in the web app | TUT-T171 Web document upload (790), TUT-T172 Build progress in web (780) |
+| 600 | TUT-T161 Engine test coverage | NUnit tests where data loss or a stalled build would hurt most | TUT-T173 Key failover tests (690), TUT-T174 Queue tests (680), TUT-T175 Learner data tests (670), TUT-T176 Bundle path tests (660), TUT-T191 Suite green on main (650) |
 
 ## 5. Out of scope (not before this milestone)
-Ideas and systems deliberately left out. A new request that lands here is filed `proposed`, never approved
-automatically.
-- Any hosted deployment (Azure, Hetzner, custom domain, deploy workflows, health probes for a host) — Azure is
-  gone and Tutor runs locally.
-- Phases 1–3 of `docs/plans/tutor-improvement-plan.md` beyond what is listed above: a SQL/Blob course store,
-  a vector database, telemetry, rate limits and MFA for a public site — they were for hosting.
-- More Gutenberg batch builds and timing runs — `tutor gutenberg-top` already exists (TUT-T50).
-- Open-ended bug hunts, "run the suite until green" loops and general clean-up sweeps — bugs are filed as concrete
-  fix tasks instead.
-- Test back-fill beyond the four areas in Epic 5 (graph algorithms, parsers, CLI argument parsing, concept-merge
-  and correlation scoring, log storage).
-- New LLM providers (Kimi), the News feed, Tutor.Mcp features, the Tutor.Ingestion NuGet for other apps.
+Permanent rejections (hosting, scale-out, a SQL/blob course store, vector database, more LLM providers, News,
+Tutor.Mcp features, the Tutor.Ingestion package, batch and timing runs, open-ended bug hunts and cleanup sweeps, test
+back-fill outside Epic 5) are on the **Never in the product** list in `docs/SPEC.md` §2.2 and are closed wont-do if
+requested. Deferred to the next milestones (SPEC §7), not before this one:
+- MS-96 Tutor 2.0: home and catalogue, visible progress, review and streaks, streaming chat, quiz integrity,
+  printable and verifiable certificates, email invitations (TUT-T234, TUT-T244, TUT-T252).
+- MS-97 Tutor 3.0: phone layout, accessibility, per-user appearance, component split, UI tests, LLM usage page
+  (TUT-T260, TUT-T268).
 
 ## 6. Current verified state
 - The full pipeline (parse, chunk, embed, concept maps, knowledge graph, course structure, baked quizzes, `.tutor`
@@ -64,5 +61,6 @@ automatically.
 - `run.ps1` is on the shared run menu (e7a6ba6, MAT-T306), but nothing is deployed to `R:\MindAttic\Apps\Tutor` yet.
 
 ## 7. Decision record
-- 2026-11-27 — charter drafted from README/BIBLE/docs/tickets; Legion vote: **Approve** (5 of 5 answering voters, plurality quorum reached, 9 asked, 4 failed on missing keys or model errors); dissent: none.
-- Triage: 57 open (plus this job ticket) → done 5, duplicate 0, wont-do 28, kept 24; 9 new gap tasks filed (TUT-T177..T185). Tree: 5 epics, 15 features, 33 tasks, all approved; MS-11 active with build, exists and signoff checks.
+- 2026-11-27 â€” charter drafted from README/BIBLE/docs/tickets; Legion vote: **Approve** (5 of 5 answering voters, plurality quorum reached, 9 asked, 4 failed on missing keys or model errors); dissent: none.
+- Triage: 57 open (plus this job ticket) â†’ done 5, duplicate 0, wont-do 28, kept 24; 9 new gap tasks filed (TUT-T177..T185). Tree: 5 epics, 15 features, 33 tasks, all approved; MS-11 active with build, exists and signoff checks.
+- 2026-11-30 — MAT-T360 consolidation (MAT-T364): 63 open → done 0, superseded 0, wont-do 1 (TUT-T15), kept 62 (TUT-T21 reworded to docs/overview.md, TUT-T188 placed under new feature TUT-T191); spec: built 41, MS-11 34 tasks, next milestones 31 stories (MS-96 18, MS-97 13). New planned milestones MS-96 and MS-97, all approved; priorities re-stamped down the whole sequence (MS-11 epics 1000-600, MS-96 500-300, MS-97 200-100).

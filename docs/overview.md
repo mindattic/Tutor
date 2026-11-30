@@ -19,6 +19,10 @@ Blazor Server app and CLI that turn books and documents into structured courses:
 
 Tutor runs locally; there is no hosted demo. Ten ready-made courses ship in [Courses/](../Courses).
 
+## Scope
+
+[SPEC.md](SPEC.md) is the complete product on paper: every epic, feature and story, built or not, each with its ticket and the milestone that delivers it, plus what is never in the product. [RELEASE.md](RELEASE.md) is the current finish line, MS-11 Tutor 1.0 Local Release; MS-96 (Tutor 2.0) and MS-97 (Tutor 3.0, the finished product) follow it.
+
 ## Why
 
 - Drop a book in, get a course out: no manual authoring between the PDF and the first lesson.
