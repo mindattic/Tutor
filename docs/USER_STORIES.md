@@ -286,8 +286,8 @@ Personas:
 | TUT-T62 | 2026-11-19 | fix | closed | Quiz tab Start Quiz silently does nothing for installed bundles (collection id loaded as a ConceptMap); lesson chat shows placeholder suggestions and the raw spiral prompt. Found online in TUT-T60 | — |
 | TUT-T63 | 2026-11-19 | fix | closed | tutor delete (CourseDeleteService) leaves the course's merged concept map ConceptMaps\collection_<courseId>.json and collections\collection_<courseId>.json.bak behind | — |
 | TUT-T64 | 2026-11-20 | feature | closed | Extract Tutor's parsers, chunking, embedding and vector-store abstraction into a Tutor.Ingestion NuGet package (C:\LocalNuGet) that Tutor itself consumes | 815814f |
-| TUT-T65 | 2026-11-22 | chore | open | NUnit tests for KeyPoolFailover.ExecuteAsync failover rules and IsKeyLevelFailure status mapping | — |
-| TUT-T66 | 2026-11-22 | chore | open | NUnit tests for ApiKeyPoolService Add/Remove/Clear/GetPool and IsSupportedProvider against FakeSecurePreferences | — |
+| TUT-T65 | 2026-11-22 | chore | wont-do | NUnit tests for KeyPoolFailover.ExecuteAsync failover rules and IsKeyLevelFailure status mapping | MAT-T462: Tutor's own key pool is retired; keys from Vault, failover in Legion (TUT-T301) |
+| TUT-T66 | 2026-11-22 | chore | wont-do | NUnit tests for ApiKeyPoolService Add/Remove/Clear/GetPool and IsSupportedProvider against FakeSecurePreferences | MAT-T462: Tutor's own key pool is retired; keys from Vault, failover in Legion (TUT-T301) |
 | TUT-T67 | 2026-11-22 | chore | open | NUnit tests for BackgroundQueueState ordering, filters and PruneHistory, and RateLimitState backoff/reset | — |
 | TUT-T68 | 2026-11-22 | chore | wont-do | NUnit tests for KnowledgeGraph queries, TopologicalSort, depths, adjacency, FindByTerm and GetStats | portfolio reset: test back-fill outside the 1.0 test areas |
 | TUT-T69 | 2026-11-22 | chore | wont-do | NUnit tests for PdfBookParser with a fake IPdfOcrService covering OCR triggers and warnings | portfolio reset: test back-fill outside the 1.0 test areas |
@@ -361,7 +361,7 @@ Personas:
 | TUT-T137 | 2026-11-26 | chore | open | Remove Azure leftovers after the 2026-11-26 decommission (MAT-T297): appsettings.json and the TutorAuthDbContext fallback still name the deleted Azure SQL server, and .github/workflows/azure-deploy.yml and kv-tutor references remain; make every environment use local SQL Server and delete the Azure-only config and workflow | — |
 | TUT-T138 | 2026-11-26 | feature | open | Tutor: adopt (or confirm) the shared run menu over deploy-lib.ps1, run Redeploy, and confirm its exe lands and starts at R:\MindAttic\Apps\Tutor\Debug and \Release; repoint anything in the repo still naming an old deploy path. Outcome: both builds exist under R: and launch | — |
 | TUT-T139 | 2026-11-27 | chore | open | LlmServiceRouter.GetCurrentService (Tutor.Core/Services/LlmServiceRouter.cs:59-69) bare catch swallows real DI/config resolution failures and silently reroutes the user to OpenAIService with no log entry, hiding a real misconfiguration; only catch the expected resolution failure and log before falling back. | — |
-| TUT-T140 | 2026-11-27 | chore | open | LogStorageService's save-every-10-entries debounce (Tutor.Core/Services/Logging/LogStorageService.cs:41-55) is checked against LogStore.Count which plateaus at MaxEntries=5000 (divisible by 10) once the ring buffer fills, so every single log call after that persists the full 5000-entry store; debounce on an entries-since-last-save counter instead. | — |
+| TUT-T140 | 2026-11-27 | chore | open | Tutor logs through MindAttic.Log's sink and retires its own LogStorageService, whose save-every-10-entries debounce persists the whole 5000-entry store on every call once the ring buffer fills (Tutor.Core/Services/Logging/LogStorageService.cs:41-55) | — |
 | TUT-T141 | 2026-11-27 | chore | open | UserProgressService (Tutor.Core/Services/UserProgressService.cs:17) is registered AddSingleton in Tutor.Blazor/Program.cs but caches progress in a plain Dictionary, not thread-safe across concurrent circuits; change cachedProgress to ConcurrentDictionary like its siblings. | — |
 | TUT-T142 | 2026-11-27 | chore | open | ConceptMapCollectionService (Tutor.Core/Services/ConceptMapCollectionService.cs:18) is registered AddSingleton but its cache field is a plain Dictionary, unlike sibling ConceptMapStorageService which uses ConcurrentDictionary for the exact same documented hazard; change cache to ConcurrentDictionary. | — |
 | TUT-T143 | 2026-11-27 | chore | open | CourseConceptMapService.MergedMapsDirectory (Tutor.Core/Services/CourseConceptMapService.cs:24-25) is a static readonly field evaluated once from DataStorageSettings.GetKnowledgeBasesDirectory(), so a later change to the mutable KnowledgeBasesPath setting (e.g. between tests, or runtime reconfig) is silently ignored; make it a computed property like sibling storage services. | — |
@@ -378,11 +378,11 @@ Personas:
 | TUT-T154 | 2026-11-27 | chore | closed | LocalQuizController.SaveQuizResultAsync writes under fileLock but GetQuizResultsAsync/LoadQuizResultsAsync (Tutor.Core/Services/Quiz/LocalQuizController.cs:241-291) read the same file WITHOUT taking fileLock, and the write is non-atomic (no temp-file+rename); a concurrent read can see a half-written file, get treated as 'corrupted', get backed up as .corrupt-<timestamp>, and silently return an empty quiz history. Take fileLock on read too, or make saves atomic like InstalledCourseRegistry.SaveAsync already does. | 77f35a5 |
 | TUT-T155 | 2026-11-27 | chore | closed | Tutor.Core/Services/Queue/Tasks/KnowledgeBaseBuildTaskHandler.cs is a completely empty (0-byte) file; no code currently references the type and nothing enqueues the task types it would presumably handle, so it has no observable effect today, but needs a human sanity check for whether this is lost source rather than an intentional stub. | c42f7a1 |
 | TUT-T156 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: Tutor | d007906 |
-| TUT-T157 | 2026-11-27 | feature | open | Tutor runs from R:\MindAttic\Apps\Tutor against local SQL Server with no Azure configuration, and its README says how | — |
-| TUT-T158 | 2026-11-27 | feature | open | Fix the concrete bugs the last bug hunts found: admin pages, learner UI errors, storage and concurrency, service robustness | — |
+| TUT-T157 | 2026-11-27 | feature | open | Tutor runs entirely on the owner's machine on the shared platform: installed from the shared run menu, local SQL Server, keys from Vault, LLM calls and key failover through Legion, no cloud leftovers, and docs that describe it as it is | — |
+| TUT-T158 | 2026-11-27 | feature | open | Every admin action, learner screen, piece of shared state and service behaves correctly: nothing is silently allowed, swallowed, hung or corrupted | — |
 | TUT-T159 | 2026-11-27 | feature | open | Several signed-in users on one instance each keep their own progress, quiz, lesson state, active course and certificate | — |
 | TUT-T160 | 2026-11-27 | feature | open | An author uploads a document in the web app and builds and monitors a course from it without the CLI | — |
-| TUT-T161 | 2026-11-27 | feature | open | NUnit coverage for key-pool failover, the background queue, learner data and bundle path safety | — |
+| TUT-T161 | 2026-11-27 | feature | open | The background queue, learner records and course bundles are proven by offline NUnit tests, and the suite is green on main | — |
 | TUT-T162 | 2026-11-27 | feature | open | Production and Development both use local SQL Server; no Azure server, Key Vault or deploy workflow left in config or code | — |
 | TUT-T163 | 2026-11-27 | feature | open | run.ps1 Redeploy puts Debug and Release builds under R:\MindAttic\Apps\Tutor and both start | — |
 | TUT-T164 | 2026-11-27 | feature | open | docs/overview.md and docs/BIBLE.md describe the local-only setup as it is | — |
@@ -394,7 +394,7 @@ Personas:
 | TUT-T170 | 2026-11-27 | feature | open | Navigation state, lesson state (chat transcript) and the active course are per user or per circuit, not process-wide | — |
 | TUT-T171 | 2026-11-27 | feature | open | The Blazor host parses uploaded PDF, EPUB, DOCX, HTML and TXT files through the same ParserRegistry the CLI uses | — |
 | TUT-T172 | 2026-11-27 | feature | open | The courses page shows a course build's stage progress and errors from the background queue | — |
-| TUT-T173 | 2026-11-27 | feature | open | NUnit tests for KeyPoolFailover and ApiKeyPoolService | — |
+| TUT-T173 | 2026-11-27 | feature | open | Tutor takes its provider keys from Vault and key failover from Legion instead of keeping its own ApiKeyPoolService and KeyPoolFailover | — |
 | TUT-T174 | 2026-11-27 | feature | open | NUnit tests for BackgroundQueueState, RateLimitState and BackgroundQueueService transitions | — |
 | TUT-T175 | 2026-11-27 | feature | open | NUnit tests for UserProgressService and CertificateService | — |
 | TUT-T176 | 2026-11-27 | feature | open | NUnit tests for CoursePackage.Open and ResolveItemPath path-escape rejection | — |
@@ -455,49 +455,49 @@ Personas:
 | TUT-T231 | 2026-11-30 | feature | closed | As an Operator, I want several keys per provider tried in order with failover on auth, rate-limit or server errors, managed from the CLI, MCP tools or Settings, so that a revoked key does not stop a build | built: ApiKeyPoolService, KeyPoolFailover, tutor keys, Tutor.Mcp |
 | TUT-T232 | 2026-11-30 | feature | closed | As an Author, I want a course built by the CLI to open in the Blazor app with no translation, so that I can script building and click learning | built: DependencyInjectionTests (TUT-US-F3) |
 | TUT-T233 | 2026-11-30 | feature | closed | As an Operator, I want LLM keys and auth secrets resolved through MindAttic.Vault, never in code, so that one key store serves every app | built: LlmCredentialTests (TUT-US-F5) |
-| TUT-T234 | 2026-11-30 | feature | open | Later: the home page, catalogue and progress views that make Tutor feel like a learning product | — |
-| TUT-T235 | 2026-11-30 | feature | open | Later: a home page that continues where the learner left off and a course catalogue | — |
+| TUT-T234 | 2026-11-30 | feature | open | The home page, catalogue and progress views that make Tutor feel like a learning product | — |
+| TUT-T235 | 2026-11-30 | feature | open | A home page that continues where the learner left off and a course catalogue | — |
 | TUT-T236 | 2026-11-30 | feature | open | As a Learner, I want the home page to show my current course, next section, percent complete and time spent, so that I resume in one click | — |
 | TUT-T237 | 2026-11-30 | feature | open | As a new Learner, I want a catalogue of courses with covers, descriptions and progress, and a first-run prompt to pick a book, so that I reach a first lesson in two clicks | — |
-| TUT-T238 | 2026-11-30 | feature | open | Later: show the progress the engine already tracks | — |
+| TUT-T238 | 2026-11-30 | feature | open | Show the progress the engine already tracks | — |
 | TUT-T239 | 2026-11-30 | feature | open | As a Learner, I want a collapsible lesson tree showing locks, read and complete marks and spiral level, so that I see where I am | — |
 | TUT-T240 | 2026-11-30 | feature | open | As a Learner, I want graph nodes coloured by mastery and a per-course progress page, so that I see what I know and what is left | — |
-| TUT-T241 | 2026-11-30 | feature | open | Later: spaced repetition and streaks | — |
+| TUT-T241 | 2026-11-30 | feature | open | Spaced repetition and streaks | — |
 | TUT-T242 | 2026-11-30 | feature | open | As a Learner, I want topics scheduled for review from my quiz results and a due-today mixed quiz on home, so that I keep what I learned | — |
 | TUT-T243 | 2026-11-30 | feature | open | As a Learner, I want a streak of consecutive study days, so that I keep a habit | — |
-| TUT-T244 | 2026-11-30 | feature | open | Later: faster chat and quizzes that can be trusted | — |
-| TUT-T245 | 2026-11-30 | feature | open | Later: streaming and a chat that survives navigation | — |
+| TUT-T244 | 2026-11-30 | feature | open | Faster chat and quizzes that can be trusted | — |
+| TUT-T245 | 2026-11-30 | feature | open | Streaming and a chat that survives navigation | — |
 | TUT-T246 | 2026-11-30 | feature | open | As a Learner, I want lesson replies to stream as they are written, so that the first words appear within about a second | — |
 | TUT-T247 | 2026-11-30 | feature | open | As a Learner, I want the lesson chat kept when I switch tabs, and Ask about this concept not to reset the lesson, so that I lose nothing by looking around | — |
-| TUT-T248 | 2026-11-30 | feature | open | Later: exams and grading worth trusting | — |
+| TUT-T248 | 2026-11-30 | feature | open | Exams and grading worth trusting | — |
 | TUT-T249 | 2026-11-30 | feature | open | As a Learner, I want each final exam attempt to sample across all sections in a new order, so that retakes test me, not my memory of the last attempt | — |
 | TUT-T250 | 2026-11-30 | feature | open | As a Learner, I want answers graded with the student's text kept apart from instructions, and multiple choice graded in code, so that an answer cannot talk its way to a pass | — |
 | TUT-T251 | 2026-11-30 | feature | open | As a Learner, I want to abandon a quiz I started, so that I am not stuck in it | — |
-| TUT-T252 | 2026-11-30 | feature | open | Later: a certificate worth keeping and ways to bring people in | — |
-| TUT-T253 | 2026-11-30 | feature | open | Later: printable, verifiable certificates | — |
+| TUT-T252 | 2026-11-30 | feature | open | A certificate worth keeping and ways to bring people in | — |
+| TUT-T253 | 2026-11-30 | feature | open | Printable, verifiable certificates | — |
 | TUT-T254 | 2026-11-30 | feature | open | As a Learner, I want a styled certificate that prints on one clean sheet, so that I can keep it | — |
-| TUT-T255 | 2026-11-30 | feature | open | As a Learner, I want each certificate signed with a local server key and checkable on a verify page by number, so that others can trust it | — |
+| TUT-T255 | 2026-11-30 | feature | open | As a Learner, I want each certificate signed with a key held in Vault and checkable on a verify page by number, so that others can trust it | — |
 | TUT-T256 | 2026-11-30 | feature | open | As a Learner, I want a page listing all my certificates, so that I can find them later | — |
-| TUT-T257 | 2026-11-30 | feature | open | Later: invitations and sharing browser-built courses | — |
+| TUT-T257 | 2026-11-30 | feature | open | Invitations and sharing browser-built courses | — |
 | TUT-T258 | 2026-11-30 | feature | open | As an Admin, I want to invite a learner by email so they set their own password from the link, so that I never handle their password | — |
 | TUT-T259 | 2026-11-30 | feature | open | As an Author, I want an export button for a course built in the web app, so that browser-built courses travel like CLI-built ones | — |
-| TUT-T260 | 2026-11-30 | feature | open | Later: phone layout, accessibility and personal settings | — |
-| TUT-T261 | 2026-11-30 | feature | open | Later: phone, keyboard and contrast | — |
+| TUT-T260 | 2026-11-30 | feature | open | Phone layout, accessibility and personal settings | — |
+| TUT-T261 | 2026-11-30 | feature | open | Phone, keyboard and contrast | — |
 | TUT-T262 | 2026-11-30 | feature | open | As a Learner on a phone, I want every page usable at 375 px wide with touch on the graph, so that I can learn away from a desk | — |
 | TUT-T263 | 2026-11-30 | feature | open | As a keyboard user, I want login to quiz to certificate to work with the keyboard alone, with focus-trapped modals and passing contrast in the kept themes, so that Tutor is accessible | — |
 | TUT-T264 | 2026-11-30 | feature | open | As a user, I want an unknown address to show a helpful page instead of a bare 404, so that I can find my way back | — |
-| TUT-T265 | 2026-11-30 | feature | open | Later: per-user appearance | — |
+| TUT-T265 | 2026-11-30 | feature | open | Per-user appearance | — |
 | TUT-T266 | 2026-11-30 | feature | open | As a user, I want my own theme, following the system by default and applied before the page paints, so that two users keep different themes and dark mode never flashes light | — |
 | TUT-T267 | 2026-11-30 | feature | open | As a user, I want chat to show my own name and avatar, so that the app feels like mine | — |
-| TUT-T268 | 2026-11-30 | feature | open | Later: code health, UI tests and cost visibility | — |
-| TUT-T269 | 2026-11-30 | feature | open | Later: smaller components and no dead code | — |
+| TUT-T268 | 2026-11-30 | feature | open | Code health, UI tests and cost visibility | — |
+| TUT-T269 | 2026-11-30 | feature | open | Smaller components and no dead code | — |
 | TUT-T270 | 2026-11-30 | feature | open | As a maintainer, I want Chat, CourseManagement and the concept graph split into focused components and app.css split by feature, so that changes are safe | — |
 | TUT-T271 | 2026-11-30 | feature | open | As a maintainer, I want the legacy knowledge-graph page, News, KimiService and unused user services removed, so that every registered service has a consumer | — |
-| TUT-T272 | 2026-11-30 | feature | open | Later: automated UI checks | — |
+| TUT-T272 | 2026-11-30 | feature | open | Automated UI checks | — |
 | TUT-T273 | 2026-11-30 | feature | open | As a maintainer, I want bUnit tests for Chat, Quiz, Library and the idle-timeout modal, so that UI regressions are caught | — |
 | TUT-T274 | 2026-11-30 | feature | open | As a maintainer, I want the Cypress specs to run against a seeded local site with a test account, so that the end-to-end flow is checked without manual setup | — |
-| TUT-T275 | 2026-11-30 | feature | open | Later: usage visibility and performance | — |
-| TUT-T276 | 2026-11-30 | feature | open | As the owner, I want an admin page of LLM usage per user, per course and per day with each course's build cost, so that I see who spent what | — |
+| TUT-T275 | 2026-11-30 | feature | open | Usage visibility and performance | — |
+| TUT-T276 | 2026-11-30 | feature | open | As the owner, I want an admin page of LLM usage per user, per course and per day with each course's build cost, read from Legion's usage records (IUsageSink and the host price table), so that I see who spent what | — |
 | TUT-T277 | 2026-11-30 | feature | open | As a user, I want cached settings reads and no per-second re-render timers, so that pages and chat respond quickly | — |
 | TUT-T278 | 2026-11-30 | feature | closed | Built: concept maps per resource, correlated into one course graph, with orphans relinked, duplicates merged and an interactive graph view | built: Tutor.Core concept-map and graph services |
 | TUT-T279 | 2026-11-30 | feature | closed | Built: a learning path of lessons, sections and concepts generated from the graph, with baked or live quizzes | built: CourseStructureService |
@@ -522,3 +522,4 @@ Personas:
 | TUT-T298 | 2026-11-30 | feature | open | Fit and finish across device, accessibility and engine work, docs current and the owner signs off the finished product | — |
 | TUT-T299 | 2026-11-30 | feature | open | As a user, I want every page consistent on phone and desktop, in each kept theme and with the keyboard, so that the finished product has no rough edges | — |
 | TUT-T300 | 2026-11-30 | feature | open | As the owner, I want every doc current and to sign off the finished product on a phone and a desktop, so that Tutor is declared finished | — |
+| TUT-T301 | 2026-11-30 | feature | open | Remove Tutor's ApiKeyPoolService and KeyPoolFailover; resolve each provider key through Vault's per-project assignment and let Legion fail over between keys; the key settings screen points at Vault.Desktop | — |
