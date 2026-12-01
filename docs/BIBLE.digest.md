@@ -1,6 +1,6 @@
 ﻿# Tutor - Bible Digest
 > AUTHORITATIVE - full detail in docs/BIBLE.md
-> generatedFrom: docs/BIBLE.md  -  generated: 2026-10-15
+> generatedFrom: docs/BIBLE.md  -  generated: 2026-12-01
 > Do not hand-edit; regenerate with `tools/codex.ps1 digest`.
 
 ## One sentence
@@ -90,5 +90,5 @@ shared, loaded, and unloaded.
 ## Status index
 - done: 25
 - partial: 11
-- planned: 0
+- planned: 1
 

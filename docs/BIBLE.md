@@ -229,8 +229,10 @@ builds also reference the sibling source project). The shape:
 
 - **Storage:** SQL Server (`TutorAuthDbContext`). `AuthUsers` (Argon2id + pepper)
   and `AuthSessions` (idle 30 min / absolute 8 h, IP+UA bound, revocable).
-  Connection string `TutorAuth` (Azure SQL; no LocalDB). SQL holds auth only;
-  courses and progress stay file‑based.
+  Connection string `TutorAuth` defaults to local SQL Server (LocalDB,
+  `Server=(localdb)\MSSQLLocalDB`); Azure SQL was decommissioned 2026-11-26
+  (MAT-T297) and its fallback removed (TUT-T137). SQL holds auth only; courses
+  and progress stay file‑based.
 - **Wiring:** `AddMindAtticAuthentication<TutorAuthDbContext>` +
   `UseMindAtticAuthentication()` + `MapMindAtticAuthEndpoints()` (`/_ma-auth/*`).
 - **Bootstrap:** dev migrate → `AuthUserImportService` imports legacy
@@ -282,15 +284,24 @@ TODO in `Tutor.Core/Services/Quiz/QuizService.cs` and as
 
 ## 7. Active frontier {#TUT-§7}
 
-There are no open RFCs. The open work, in order (see the
-[priority backlog](USER_STORIES.md)):
+There are no open RFCs. The open milestone is **MS-11, Tutor 1.0 Local
+Release** ([docs/RELEASE.md](RELEASE.md)), its epics in priority order (see
+[docs/SPEC.md](SPEC.md) for the full tree):
 
-1. **Get the build green again** ([§6](#TUT-§6)) and record a full
-   `Tutor.Tests` run, which promotes the packaging stories (Epics D and E).
-2. **Per‑user quiz attribution** ([story B5](USER_STORIES.md#TUT-EPIC-B)).
-3. **In‑app course building and monitoring** ([story A6](USER_STORIES.md#TUT-EPIC-A)).
-4. **Automated UI coverage** for the idle‑timeout modal (C4) and the `/library`
-   page (E1).
+1. **Runs locally on the platform** (TUT-T157) — local SQL, no Azure config
+   left, docs match ([§6.1](#TUT-§6)).
+2. **Every screen trustworthy** (TUT-T158) — the concrete bugs from the last
+   bug hunts, fixed.
+3. **Per‑user learning state** (TUT-T159) — each signed‑in user keeps their
+   own progress, quiz, lesson, course and certificate (promotes
+   [story B5](USER_STORIES.md#TUT-EPIC-B)).
+4. **In‑app course building** (TUT-T160) — upload a document and build and
+   monitor a course in the web app ([story A6](USER_STORIES.md#TUT-EPIC-A)).
+5. **Engine proven by tests** (TUT-T161) — NUnit coverage where data loss or
+   a stalled build would hurt most.
+
+MS-96 (Tutor 2.0) and MS-97 (Tutor 3.0) follow MS-11; see
+[docs/SPEC.md](SPEC.md) §7.
 
 ---
 
