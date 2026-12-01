@@ -1,11 +1,17 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using MindAttic.Legion;
 using MindAttic.Vault.Configuration;
 using MindAttic.Vault.Settings;
 using MindAttic.Vault.Settings.Manifest;
+using Tutor.Blazor.Hosting;
 using Tutor.Core.Services;
 using Tutor.Core.Services.Abstractions;
 using Tutor.Core.Services.Logging;
@@ -88,7 +94,7 @@ public class TutorSettingTests
     {
         var tested = GetType().GetMethods().Select(m => m.Name).Where(n => n.StartsWith("Setting_")).ToList();
         var fields = SettingsManifestBuilder.Build<TutorSettings>().Fields;
-        Assert.That(fields, Has.Count.EqualTo(39), string.Join(", ", fields.Select(f => f.Property)));
+        Assert.That(fields, Has.Count.EqualTo(50), string.Join(", ", fields.Select(f => f.Property)));
         foreach (var field in fields)
         {
             var pascal = char.ToUpperInvariant(field.Property[0]) + field.Property[1..];
@@ -562,6 +568,192 @@ public class TutorSettingTests
     [Test]
     public void Setting_EstimateEmbeddingUsdPerMillionTokens_RoundTripsAndIsTheEmbeddingPrice() =>
         Assert.That(SetAndReload("estimateEmbeddingUsdPerMillionTokens", s => s.EstimateEmbeddingUsdPerMillionTokens = 0.5, 0.5).EstimateEmbeddingUsdPerMillionTokens, Is.EqualTo(0.5));
+
+    // ---- Embeddings (TUT-T61) -------------------------------------------------------------
+
+    [Test]
+    public void Setting_EmbeddingMaxTokensPerRequest_RoundTripsAndSizesEmbeddingRequests()
+    {
+        var loaded = SetAndReload("embeddingMaxTokensPerRequest", s => s.EmbeddingMaxTokensPerRequest = 50000, 50000);
+        Assert.That(loaded.EmbeddingMaxTokensPerRequest, Is.EqualTo(50000));
+        Assert.That(EmbeddingService.BatchLimits.From(loaded).MaxTokensPerRequest, Is.EqualTo(50000));
+    }
+
+    [Test]
+    public void Setting_EmbeddingCharsPerToken_RoundTripsAndSizesEmbeddingRequests()
+    {
+        var loaded = SetAndReload("embeddingCharsPerToken", s => s.EmbeddingCharsPerToken = 3.0, 3.0);
+        Assert.That(loaded.EmbeddingCharsPerToken, Is.EqualTo(3.0));
+        Assert.That(EmbeddingService.BatchLimits.From(loaded).CharsPerToken, Is.EqualTo(3.0));
+    }
+
+    [Test]
+    public void Setting_EmbeddingMaxInputsPerRequest_RoundTripsAndSizesEmbeddingRequests()
+    {
+        var loaded = SetAndReload("embeddingMaxInputsPerRequest", s => s.EmbeddingMaxInputsPerRequest = 500, 500);
+        Assert.That(loaded.EmbeddingMaxInputsPerRequest, Is.EqualTo(500));
+        Assert.That(EmbeddingService.BatchLimits.From(loaded).MaxInputsPerRequest, Is.EqualTo(500));
+    }
+
+    // ---- Usage limits (TUT-T59) ----------------------------------------------------------
+
+    [Test]
+    public void Setting_LlmRequestsPerMinutePerUser_RoundTripsAndLimitsRequestsPerMinute()
+    {
+        var store = Import();
+        store.Update(s => { s.LlmRequestsPerMinutePerUser = 2; s.LlmRequestsPerDayPerUser = 0; });
+        AssertStoredUnderManifestName(store, "llmRequestsPerMinutePerUser", 2);
+
+        var limiter = new LlmUsageLimiter(new TutorSettingsSource(store));
+        var caller = new LlmCallerInfo("tut-t302-minute-user");
+        limiter.Acquire(caller);
+        limiter.Acquire(caller);
+        Assert.Throws<LlmLimitReachedException>(() => limiter.Acquire(caller));
+    }
+
+    [Test]
+    public void Setting_LlmRequestsPerDayPerUser_RoundTripsAndLimitsRequestsPerDay()
+    {
+        var store = Import();
+        store.Update(s => { s.LlmRequestsPerDayPerUser = 2; s.LlmRequestsPerMinutePerUser = 0; });
+        AssertStoredUnderManifestName(store, "llmRequestsPerDayPerUser", 2);
+
+        var limiter = new LlmUsageLimiter(new TutorSettingsSource(store));
+        var caller = new LlmCallerInfo("tut-t302-day-user");
+        limiter.Acquire(caller);
+        limiter.Acquire(caller);
+        Assert.Throws<LlmLimitReachedException>(() => limiter.Acquire(caller));
+    }
+
+    private sealed class FakeAuthenticationStateProvider(System.Security.Claims.ClaimsPrincipal user) : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(user));
+    }
+
+    private sealed class FakeAuthorizationService(bool succeeds) : IAuthorizationService
+    {
+        public Task<AuthorizationResult> AuthorizeAsync(System.Security.Claims.ClaimsPrincipal user, object? resource, IEnumerable<IAuthorizationRequirement> requirements) =>
+            Task.FromResult(succeeds ? AuthorizationResult.Success() : AuthorizationResult.Failed());
+        public Task<AuthorizationResult> AuthorizeAsync(System.Security.Claims.ClaimsPrincipal user, object? resource, string policyName) =>
+            Task.FromResult(succeeds ? AuthorizationResult.Success() : AuthorizationResult.Failed());
+    }
+
+    /// <summary>Resolves the LLM caller for an authenticated, author-authorized user, under <paramref name="settings"/>.</summary>
+    private static async Task<LlmCallerInfo?> ResolveAuthorCallerAsync(TutorSettingsSource settings)
+    {
+        var identity = new System.Security.Claims.ClaimsIdentity(
+            [new System.Security.Claims.Claim(MindAttic.Authentication.MaClaims.UserId, "tut-t302-author")], "test");
+        var user = new System.Security.Claims.ClaimsPrincipal(identity);
+        var handler = new LlmCallerCircuitHandler(new FakeAuthenticationStateProvider(user), new FakeAuthorizationService(succeeds: true), settings);
+        var resolve = typeof(LlmCallerCircuitHandler).GetMethod("ResolveCallerAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        return await (Task<LlmCallerInfo?>)resolve.Invoke(handler, null)!;
+    }
+
+    [Test]
+    public async Task Setting_LlmLimitsExemptAuthors_RoundTripsAndControlsWhetherAnAuthorIsExemptFromTheLlmLimits()
+    {
+        var store = Import();
+        store.Update(s => s.LlmLimitsExemptAuthors = false);
+        AssertStoredUnderManifestName(store, "llmLimitsExemptAuthors", false);
+        var settings = new TutorSettingsSource(store);
+        Assert.That((await ResolveAuthorCallerAsync(settings))!.Exempt, Is.False, "off: an author is still counted");
+
+        store.Update(s => s.LlmLimitsExemptAuthors = true);
+        Assert.That((await ResolveAuthorCallerAsync(settings))!.Exempt, Is.True, "on: an author is exempt");
+    }
+
+    /// <summary>
+    /// Builds the real sign-in/bundle-download rate limiter (<see cref="TutorAccess.AddTutorRateLimits"/>) and returns a
+    /// delegate that runs one request through <c>UseRateLimiter()</c> against <paramref name="policy"/>, returning the
+    /// resulting status code - 200 when allowed, 429 when the Vault-configured permit/window limit is reached.
+    /// </summary>
+    private static Func<Task<int>> RateLimitedAttempt(TutorSettingsSource settings, string policy)
+    {
+        var services = new ServiceCollection();
+        services.AddTutorRateLimits(settings);
+        var sp = services.BuildServiceProvider();
+        var appBuilder = new ApplicationBuilder(sp);
+        appBuilder.UseRateLimiter();
+        appBuilder.Run(_ => Task.CompletedTask);
+        var pipeline = appBuilder.Build();
+        var endpoint = new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new EnableRateLimitingAttribute(policy)), "test");
+
+        return async () =>
+        {
+            var context = new DefaultHttpContext { RequestServices = sp };
+            context.SetEndpoint(endpoint);
+            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("127.0.0.1");
+            context.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                [new System.Security.Claims.Claim(MindAttic.Authentication.MaClaims.UserId, "tut-t302-rate-user")], "test"));
+            await pipeline(context);
+            return context.Response.StatusCode;
+        };
+    }
+
+    [Test]
+    public async Task Setting_SignInRateLimitPermits_RoundTripsAndLimitsSignInAttemptsPerAddress()
+    {
+        var store = Import();
+        store.Update(s => { s.SignInRateLimitPermits = 2; s.SignInRateLimitWindowSeconds = 60; });
+        AssertStoredUnderManifestName(store, "signInRateLimitPermits", 2);
+
+        var attempt = RateLimitedAttempt(new TutorSettingsSource(store), TutorAccess.SignInRateLimitPolicy);
+        Assert.That(await attempt(), Is.EqualTo(200));
+        Assert.That(await attempt(), Is.EqualTo(200));
+        Assert.That(await attempt(), Is.EqualTo(429), "a 3rd sign-in post within the window is rejected");
+    }
+
+    [Test]
+    public async Task Setting_SignInRateLimitWindowSeconds_RoundTripsAndIsWhenTheSignInLimitResets()
+    {
+        var store = Import();
+        store.Update(s => { s.SignInRateLimitPermits = 1; s.SignInRateLimitWindowSeconds = 1; });
+        AssertStoredUnderManifestName(store, "signInRateLimitWindowSeconds", 1);
+
+        var attempt = RateLimitedAttempt(new TutorSettingsSource(store), TutorAccess.SignInRateLimitPolicy);
+        Assert.That(await attempt(), Is.EqualTo(200));
+        Assert.That(await attempt(), Is.EqualTo(429), "blocked within the 1-second window");
+        await Task.Delay(1100);
+        Assert.That(await attempt(), Is.EqualTo(200), "allowed again once the window has passed");
+    }
+
+    [Test]
+    public async Task Setting_BundleDownloadPermits_RoundTripsAndLimitsBundleDownloadsPerUser()
+    {
+        var store = Import();
+        store.Update(s => { s.BundleDownloadPermits = 2; s.BundleDownloadWindowSeconds = 60; });
+        AssertStoredUnderManifestName(store, "bundleDownloadPermits", 2);
+
+        var attempt = RateLimitedAttempt(new TutorSettingsSource(store), TutorAccess.BundleDownloadRateLimitPolicy);
+        Assert.That(await attempt(), Is.EqualTo(200));
+        Assert.That(await attempt(), Is.EqualTo(200));
+        Assert.That(await attempt(), Is.EqualTo(429), "a 3rd bundle download within the window is rejected");
+    }
+
+    [Test]
+    public async Task Setting_BundleDownloadWindowSeconds_RoundTripsAndIsWhenTheBundleDownloadLimitResets()
+    {
+        var store = Import();
+        store.Update(s => { s.BundleDownloadPermits = 1; s.BundleDownloadWindowSeconds = 1; });
+        AssertStoredUnderManifestName(store, "bundleDownloadWindowSeconds", 1);
+
+        var attempt = RateLimitedAttempt(new TutorSettingsSource(store), TutorAccess.BundleDownloadRateLimitPolicy);
+        Assert.That(await attempt(), Is.EqualTo(200));
+        Assert.That(await attempt(), Is.EqualTo(429), "blocked within the 1-second window");
+        await Task.Delay(1100);
+        Assert.That(await attempt(), Is.EqualTo(200), "allowed again once the window has passed");
+    }
+
+    // ---- Hosting (TUT-T60) ---------------------------------------------------------------
+
+    [Test]
+    public void Setting_SeedBundledCourses_RoundTripsAndNamesTheBundlesInstalledAtStartup()
+    {
+        var loaded = SetAndReload("seedBundledCourses", s => s.SeedBundledCourses = "Moby|Walden", "Moby|Walden");
+        Assert.That(loaded.SeedBundledCourses, Is.EqualTo("Moby|Walden"));
+        Assert.That(BundledCourseSeeder.Parse(loaded.SeedBundledCourses), Is.EquivalentTo(new[] { "Moby", "Walden" }));
+        Assert.That(new TutorSettings().SeedBundledCourses, Is.EqualTo(""), "nothing installed by default");
+    }
 
     // ---- Logging ------------------------------------------------------------------------
 
