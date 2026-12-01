@@ -58,7 +58,9 @@ requested. Deferred to the next milestones (SPEC §7), not before this one:
 - `QuizService` and `FinalExamService` are scoped per circuit (ccde0ba, TUT-T152).
 - `tutor gutenberg-top` builds the current top Gutenberg books and reports time per stage (06efd6e, TUT-T50).
 - The improvement-plan audit is written (`docs/plans/tutor-improvement-plan.md`, 76e6abd, TUT-T51).
-- `run.ps1` is on the shared run menu (e7a6ba6, MAT-T306), but nothing is deployed to `R:\MindAttic\Apps\Tutor` yet.
+- `run.ps1` is on the shared run menu (e7a6ba6, MAT-T306); its Redeploy puts `Tutor.Blazor.exe` in
+  `R:\MindAttic\Apps\Tutor\Debug` (framework-dependent) and `\Release` (self-contained win-x64), and both start and
+  serve the home page (TUT-T138).
 
 ## 7. Decision record
 - 2026-11-27 â€” charter drafted from README/BIBLE/docs/tickets; Legion vote: **Approve** (5 of 5 answering voters, plurality quorum reached, 9 asked, 4 failed on missing keys or model errors); dissent: none.
