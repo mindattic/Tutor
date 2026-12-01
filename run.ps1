@@ -39,9 +39,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # The override block: every key is optional; delete what you don't need. See deploy-lib.ps1's header for each key.
-# Tutor runs locally only (LocalDB TutorAuth, from appsettings.Development.json; appsettings.json still names the retired
-# Azure SQL server), so both runs are Development. The Azure web-app deploy was retired with Azure (MAT-T297).
-# Tutor.Cli and Tutor.Mcp aren't deployed here.
+# Tutor runs locally only (LocalDB TutorAuth, from appsettings.Development.json; appsettings.json's own
+# fallback is the same local SQL Server now, TUT-T137), so both runs are Development. The Azure web-app
+# deploy was retired with Azure (MAT-T297). Tutor.Cli and Tutor.Mcp aren't deployed here.
 $Override = @{
     Exe         = 'Tutor.Blazor.exe'
     DebugArgs   = @('--environment', 'Development', '--urls', 'https://localhost:7200;http://localhost:5200')

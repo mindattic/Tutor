@@ -34,13 +34,13 @@ public sealed class TutorAuthDbContext(DbContextOptions<TutorAuthDbContext> opti
 public sealed class TutorAuthDbContextFactory : IDesignTimeDbContextFactory<TutorAuthDbContext>
 {
     /// <summary>
-    /// The sign-in database when nothing else is configured: <c>TutorAuth</c> on the MindAttic Azure SQL
-    /// server, opened with the caller's own Azure identity (a developer's <c>az login</c>). No secret in
-    /// the string, no local SQL Server.
+    /// The sign-in database when nothing else is configured: <c>TutorAuth</c> on local SQL Server
+    /// (LocalDB), the same instance <c>appsettings.Development.json</c> points at. Azure SQL was
+    /// decommissioned 2026-11-26 (MAT-T297); every environment uses local SQL Server now.
     /// </summary>
     public const string DefaultConnectionString =
-        "Server=tcp:sql-mindattic-f65744.database.windows.net,1433;Database=TutorAuth;" +
-        "Authentication=Active Directory Default;Encrypt=True;Connect Timeout=60;MultipleActiveResultSets=True;";
+        "Server=(localdb)\\MSSQLLocalDB;Database=TutorAuth;Integrated Security=True;" +
+        "TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True;Connect Timeout=60;";
 
     public TutorAuthDbContext CreateDbContext(string[] args)
     {
