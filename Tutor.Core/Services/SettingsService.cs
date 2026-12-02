@@ -6,12 +6,15 @@ using Tutor.Core.Services.Logging;
 /// <summary>
 /// Read-only access to Tutor's app-level settings (LAMP, TUT-T31): every value comes from
 /// <see cref="TutorSettings"/> (edited only in MindAttic.Vault.Desktop), re-read on each call so a
-/// change saved in Vault applies on the next read. Lesson state is per-user run state and stays in
-/// <see cref="ISecurePreferences"/>.
+/// change saved in Vault applies on the next read. Lesson state is per-user run state, keyed by the
+/// signed-in user id (TUT-T180), and stays in <see cref="ISecurePreferences"/>.
 /// </summary>
 public sealed class SettingsService
 {
-    private const string LessonStateKey = "LESSON_STATE";
+    private const string LessonStateKeyPrefix = "LESSON_STATE_";
+    private const string DefaultUserId = "default";
+
+    private static string GetLessonStateKey(string? userId) => $"{LessonStateKeyPrefix}{userId ?? DefaultUserId}";
 
     private readonly TutorSettingsSource settings;
     private readonly ISecurePreferences securePreferences;
@@ -142,12 +145,13 @@ public sealed class SettingsService
         _ => "F"
     };
 
-    // Lesson state persistence
-    public async Task<LessonState?> GetLessonStateAsync()
+    // Lesson state persistence, keyed per user (TUT-T180) so one student's transcript never
+    // loads or overwrites another's.
+    public async Task<LessonState?> GetLessonStateAsync(string? userId = null)
     {
         try
         {
-            var json = await securePreferences.GetAsync(LessonStateKey);
+            var json = await securePreferences.GetAsync(GetLessonStateKey(userId));
             if (string.IsNullOrEmpty(json)) return null;
             return JsonSerializer.Deserialize<LessonState>(json);
         }
@@ -157,18 +161,18 @@ public sealed class SettingsService
         }
     }
 
-    public async Task SaveLessonStateAsync(LessonState? state)
+    public async Task SaveLessonStateAsync(LessonState? state, string? userId = null)
     {
         try
         {
             if (state == null)
             {
-                await securePreferences.RemoveAsync(LessonStateKey);
+                await securePreferences.RemoveAsync(GetLessonStateKey(userId));
             }
             else
             {
                 var json = JsonSerializer.Serialize(state);
-                await securePreferences.SetAsync(LessonStateKey, json);
+                await securePreferences.SetAsync(GetLessonStateKey(userId), json);
             }
         }
         catch
@@ -177,11 +181,11 @@ public sealed class SettingsService
         }
     }
 
-    public async Task ClearLessonStateAsync()
+    public async Task ClearLessonStateAsync(string? userId = null)
     {
         try
         {
-            await securePreferences.RemoveAsync(LessonStateKey);
+            await securePreferences.RemoveAsync(GetLessonStateKey(userId));
         }
         catch
         {
