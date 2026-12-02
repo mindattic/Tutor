@@ -14,7 +14,11 @@ public sealed class UserProgressService
     private const string DefaultUserId = "default";
 
     private readonly ISecurePreferences securePreferences;
-    private readonly Dictionary<string, UserProgress> cachedProgress = [];
+
+    // In-memory cache of progress (keyed by user/course).
+    // Concurrent: this service is a singleton shared by every Blazor circuit,
+    // so the cache is read and written from several threads at once.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, UserProgress> cachedProgress = new();
 
     public UserProgressService(ISecurePreferences securePreferences)
     {
@@ -146,12 +150,12 @@ public sealed class UserProgressService
         userId ??= DefaultUserId;
         var key = GetCacheKey(courseId, userId);
         
-        cachedProgress.Remove(key);
+        cachedProgress.TryRemove(key, out _);
 
         try
         {
             var storageKey = GetStorageKey(courseId, userId);
-            securePreferences.Remove(storageKey);
+            await securePreferences.RemoveAsync(storageKey);
         }
         catch
         {
