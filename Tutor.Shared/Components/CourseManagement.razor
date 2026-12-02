@@ -153,6 +153,13 @@
                                     <span>@courseBuild.StatusDisplayName (retrying)@(string.IsNullOrEmpty(courseBuild.LastError) ? "" : $": {courseBuild.LastError}")</span>
                                 </div>
                             }
+                            @if (buildRunning)
+                            {
+                                <button class="settings-btn small" @onclick="CancelCourseBuildAsync" title="Stop this course build">
+                                    <span class="bi bi-x-circle"></span>
+                                    <span>Cancel Build</span>
+                                </button>
+                            }
                         </div>
                     }
                     else if (courseBuild?.Status == BackgroundTaskStatus.PermanentlyFailed)
@@ -160,6 +167,20 @@
                         <div class="kb-error">
                             <span class="bi bi-exclamation-triangle"></span>
                             <span>Course build @courseBuild.StatusDisplayName.ToLowerInvariant()@(string.IsNullOrEmpty(courseBuild.LastError) ? "" : $": {courseBuild.LastError}")</span>
+                            <button class="settings-btn small" @onclick="RetryCourseBuildAsync" title="Run this course build again">
+                                <span class="bi bi-arrow-repeat"></span>
+                                <span>Retry Build</span>
+                            </button>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(buildActionMessage))
+                    {
+                        <div class="merge-result @(buildActionSuccess ? "success" : "info")" role="status" aria-live="polite">
+                            <span class="bi @(buildActionSuccess ? "bi-check-circle" : "bi-info-circle")"></span>
+                            <span>@buildActionMessage</span>
+                            <button class="dismiss-btn" @onclick="() => buildActionMessage = null" title="Dismiss">
+                                <span class="bi bi-x"></span>
+                            </button>
                         </div>
                     }
                     @* Merge Progress Bar *@
@@ -953,6 +974,10 @@ private string resourceContent = "";
     // True only while a build is being prepared and queued; once queued, the queue item is the source of truth.
     private bool isBuildingStructure;
 
+    // Outcome of the last cancel/retry on the selected course's build.
+    private string? buildActionMessage;
+    private bool buildActionSuccess;
+
     private BackgroundQueueItem? CurrentCourseBuild() =>
         string.IsNullOrEmpty(selectedCourseId)
             ? null
@@ -1052,6 +1077,7 @@ private string resourceContent = "";
         {
             isBuildingStructure = true;
             kbErrorMessage = "";
+            buildActionMessage = null;
             StateHasChanged();
 
             // Ensure the aggregated ConceptMapCollection is current before generating structure.
@@ -1070,6 +1096,30 @@ private string resourceContent = "";
             isBuildingStructure = false;
             StateHasChanged();
         }
+    }
+
+    private async Task CancelCourseBuildAsync()
+    {
+        if (!await AuthorizedAsync()) return;
+        var build = CurrentCourseBuild();
+        buildActionSuccess = build != null && BackgroundQueueService.CancelTask(build.Id);
+        buildActionMessage = buildActionSuccess
+            ? "Course build cancelled."
+            : "Could not cancel the course build (it may have already finished).";
+        if (buildActionSuccess)
+            Log.Info($"CourseManagement: User cancelled course build {build!.Id}");
+    }
+
+    private async Task RetryCourseBuildAsync()
+    {
+        if (!await AuthorizedAsync()) return;
+        var build = CurrentCourseBuild();
+        buildActionSuccess = build != null && BackgroundQueueService.RetryTask(build.Id);
+        buildActionMessage = buildActionSuccess
+            ? "Course build retrying - it will resume from its last checkpoint."
+            : "Could not retry the course build (it is no longer failed).";
+        if (buildActionSuccess)
+            Log.Info($"CourseManagement: User retried course build {build!.Id}");
     }
 
     private void OnQueueStatusChanged(BackgroundQueueItem item)
@@ -1260,6 +1310,7 @@ private string resourceContent = "";
 
     private async Task OnCourseChanged()
     {
+        buildActionMessage = null;
         await CourseService.SetActiveCourseAsync(selectedCourseId, currentUserId);
         await LoadKnowledgeBaseInfo();
     }
