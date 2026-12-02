@@ -38,7 +38,7 @@ public class SettingsServiceTests
 
         await sut.SaveLessonStateAsync(new LessonState { CurriculumId = "c1", CurrentLessonIndex = 2 });
 
-        Assert.That(prefs.ContainsKey("LESSON_STATE"), Is.True);
+        Assert.That(prefs.ContainsKey("LESSON_STATE_default"), Is.True);
         Assert.That((await sut.GetLessonStateAsync())!.CurriculumId, Is.EqualTo("c1"));
     }
 }
