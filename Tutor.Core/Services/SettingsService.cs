@@ -163,7 +163,7 @@ public sealed class SettingsService
         {
             if (state == null)
             {
-                securePreferences.Remove(LessonStateKey);
+                await securePreferences.RemoveAsync(LessonStateKey);
             }
             else
             {
@@ -181,7 +181,7 @@ public sealed class SettingsService
     {
         try
         {
-            securePreferences.Remove(LessonStateKey);
+            await securePreferences.RemoveAsync(LessonStateKey);
         }
         catch
         {

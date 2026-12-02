@@ -22,7 +22,7 @@ public class FakeSecurePreferencesTests
     {
         var sut = new FakeSecurePreferences();
         await sut.SetAsync("key", "value");
-        sut.Remove("key");
+        await sut.RemoveAsync("key");
         Assert.That(await sut.GetAsync("key"), Is.Null);
     }
 

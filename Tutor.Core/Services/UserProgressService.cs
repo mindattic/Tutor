@@ -155,7 +155,7 @@ public sealed class UserProgressService
         try
         {
             var storageKey = GetStorageKey(courseId, userId);
-            await securePreferences.RemoveAsync(storageKey);
+            securePreferences.Remove(storageKey);
         }
         catch
         {

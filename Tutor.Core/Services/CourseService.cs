@@ -745,8 +745,7 @@ public sealed class CourseService
 
     public async Task ClearActiveCourseAsync()
     {
-        securePreferences.Remove(ActiveCourseKey);
-        await Task.CompletedTask;
+        await securePreferences.RemoveAsync(ActiveCourseKey);
     }
 
     // Reset progress for a course for a given user
@@ -763,7 +762,7 @@ public sealed class CourseService
 
             // Remove any stored progress key for this course for this user
             var progressKey = $"COURSE_PROGRESS_{userId}_{courseId}";
-            securePreferences.Remove(progressKey);
+            await securePreferences.RemoveAsync(progressKey);
         }
         catch (Exception ex)
         {

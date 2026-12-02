@@ -21,9 +21,10 @@ public class FakeSecurePreferences : ISecurePreferences
         return Task.CompletedTask;
     }
 
-    public void Remove(string key)
+    public Task RemoveAsync(string key)
     {
         store.Remove(key);
+        return Task.CompletedTask;
     }
 
     public void Clear()

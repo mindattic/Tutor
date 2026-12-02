@@ -149,7 +149,7 @@
             }
             
             // Remove the last key that's now orphaned
-            SecurePreferences.Remove($"{StorageKeyPrefix}{instructions.Count}");
+            await SecurePreferences.RemoveAsync($"{StorageKeyPrefix}{instructions.Count}");
             await SecurePreferences.SetAsync(CountKey, instructions.Count.ToString());
             
             status = "Instruction deleted.";
