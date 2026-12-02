@@ -674,7 +674,7 @@ protected override async Task OnInitializedAsync()
         visitedTopicIndices.Clear();
         ResetToLessonTab();
         messages.Clear();
-        await Settings.ClearLessonStateAsync();
+        await Settings.ClearLessonStateAsync(currentUserId);
 
         // Start the new lesson
         await StartLesson();
@@ -724,7 +724,7 @@ protected override async Task OnInitializedAsync()
 
     private async Task LoadLessonStateAsync()
     {
-        var state = await Settings.GetLessonStateAsync();
+        var state = await Settings.GetLessonStateAsync(currentUserId);
         if (state == null || activeCourse == null || state.CurriculumId != activeCourse.Id)
             return;
 
@@ -758,7 +758,7 @@ protected override async Task OnInitializedAsync()
     {
         if (!isLessonMode || activeCourse == null)
         {
-            await Settings.ClearLessonStateAsync();
+            await Settings.ClearLessonStateAsync(currentUserId);
             return;
         }
 
@@ -780,7 +780,7 @@ protected override async Task OnInitializedAsync()
             }).ToList()
         };
 
-        await Settings.SaveLessonStateAsync(state);
+        await Settings.SaveLessonStateAsync(state, currentUserId);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -1367,7 +1367,7 @@ Explain clearly, then at the end suggest THREE natural follow-up questions the s
         visitedTopicIndices.Clear();
         ResetToLessonTab();
         messages.Clear();
-        await Settings.ClearLessonStateAsync();
+        await Settings.ClearLessonStateAsync(currentUserId);
 
         // Restart the lesson from the beginning
         await StartLesson();
