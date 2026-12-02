@@ -293,6 +293,10 @@ builder.Services.AddTutorRateLimits(tutorSettings);
 
 var app = builder.Build();
 
+// Starts bridging Log.* calls into MindAttic.Log (constructor subscribes); resolved before the
+// auth startup orchestration below so its own Log.* calls aren't lost from the persisted log.
+_ = app.Services.GetRequiredService<MindAtticLogBridge>();
+
 // --- Auth startup orchestration: migrate (dev) -> import legacy users -> seed bootstrap admin.
 //     MigrateAsync is dev-only (prod DDL runs in CI under db_ddladmin). Import runs before Seed so
 //     ryan/erin come in first (SeedAdminAsync no-ops once any user exists). ---
@@ -305,9 +309,6 @@ using (var scope = app.Services.CreateScope())
     Console.WriteLine($"[auth] legacy user import: {imported} account(s) migrated.");
     await sp.GetRequiredService<MindAttic.Authentication.Services.AuthBootstrapper>().SeedAdminAsync();
 }
-
-// Starts bridging Log.* calls into MindAttic.Log from this point on (constructor subscribes).
-_ = app.Services.GetRequiredService<MindAtticLogBridge>();
 
 var settings = app.Services.GetRequiredService<SettingsService>();
 _ = settings.LoadLogSettingsAsync();
