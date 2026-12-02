@@ -14,8 +14,10 @@ public sealed class ConceptMapCollectionService
 {
     private readonly ConceptMapStorageService conceptMapStorageService;
 
-    // In-memory cache of collections (keyed by collection ID)
-    private readonly Dictionary<string, ConceptMapCollection> cache = [];
+    // In-memory cache of collections (keyed by collection ID).
+    // Concurrent: this service is a singleton shared by every Blazor circuit and the
+    // background queue, so the cache is read and written from several threads at once.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ConceptMapCollection> cache = new();
 
     /// <summary>
     /// Event fired when a collection is saved.
@@ -326,7 +328,7 @@ public sealed class ConceptMapCollectionService
     public async Task DeleteAsync(string collectionId, CancellationToken ct = default)
     {
         var filePath = GetFilePath(collectionId);
-        cache.Remove(collectionId);
+        cache.TryRemove(collectionId, out _);
         if (File.Exists(filePath))
         {
             File.Delete(filePath);
