@@ -137,11 +137,14 @@ builder.Services.AddSingleton<SettingsService>();
 // Theme service
 builder.Services.AddSingleton<ThemeService>();
 
-// App UI state service (shared navigation state)
-builder.Services.AddSingleton<AppUiState>();
+// App UI state service (per-circuit navigation state — scoped so each connected
+// user gets their own activeTab/sideNavNodes/selectedNodeId instead of sharing
+// one instance across every circuit) (TUT-T144)
+builder.Services.AddScoped<AppUiState>();
 
-// Side nav service (populates side navigation)
-builder.Services.AddSingleton<SideNavService>();
+// Side nav service (populates side navigation) — scoped because it depends on
+// the now-scoped AppUiState (TUT-T144)
+builder.Services.AddScoped<SideNavService>();
 
 // File-based resource storage service
 builder.Services.AddSingleton<FileResourceService>();
