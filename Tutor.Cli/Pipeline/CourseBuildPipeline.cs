@@ -150,7 +150,7 @@ public sealed class CourseBuildPipeline
             {
                 await courseService.AddResourceToCourseAsync(course.Id, resourceId);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // The resource is already attached to the course before embedding runs,
                 // so a RAG-embedding failure (e.g. a dead OpenAI key) must not abort the
