@@ -16,6 +16,8 @@ using Tutor.Core.Services.Queue;
 using Tutor.Blazor.Components;
 using Tutor.Blazor.Hosting;
 using Tutor.Blazor.Services;
+using Tutor.Ingestion.Ocr;
+using Tutor.Ingestion.Parsers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -205,6 +207,21 @@ builder.Services.AddSingleton<SectionContentService>();
 
 // Course structure service (generates learning path from ConceptMap)
 builder.Services.AddSingleton<CourseStructureService>();
+
+// OCR for scanned PDFs — same registration as Tutor.Cli; goes silent (text-only extraction)
+// when Tesseract's native libs or trained data are missing.
+builder.Services.AddSingleton<IPdfOcrService, TesseractPdfOcrService>();
+
+// Book parsers — the same set as Tutor.Cli, so a document parses identically through either
+// front door. ParserRegistry picks them up via IEnumerable<IBookParser>.
+builder.Services.AddSingleton<IBookParser, TxtBookParser>();
+builder.Services.AddSingleton<IBookParser, HtmlBookParser>();
+builder.Services.AddSingleton<IBookParser, EpubBookParser>();
+builder.Services.AddSingleton<IBookParser, PdfBookParser>();
+builder.Services.AddSingleton<IBookParser, DocxBookParser>();
+builder.Services.AddSingleton<IBookParser, MobiBookParser>();
+builder.Services.AddSingleton<IBookParser, LibreOfficeBookParser>();
+builder.Services.AddSingleton<ParserRegistry>();
 
 // Resource processing service (async pipeline with throttling)
 builder.Services.AddSingleton<ResourceProcessingService>();
