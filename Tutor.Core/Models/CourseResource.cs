@@ -87,5 +87,7 @@ public enum ResourceType
     Text,
     Txt,
     Docx,
-    Pdf
+    Pdf,
+    Epub,
+    Html
 }

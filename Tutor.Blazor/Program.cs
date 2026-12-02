@@ -75,7 +75,6 @@ builder.Services.AddLegionClient();
 // Platform abstractions
 builder.Services.AddSingleton<ISecurePreferences, BlazorSecurePreferences>();
 builder.Services.AddSingleton<IAppDataPathProvider, BlazorAppDataPathProvider>();
-builder.Services.AddSingleton<IFilePickerService, BlazorFilePickerService>();
 
 // Register OpenAI configuration and service. MaxTokens is raised from the
 // 2000-token default because ConceptMapService.ExtractConceptsAsync asks the

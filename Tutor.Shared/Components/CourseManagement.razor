@@ -11,7 +11,7 @@
 @inject ConceptMapCollectionService ConceptMapCollectionService
 @inject SettingsService Settings
 @inject IJSRuntime JS
-@inject IFilePickerService FilePickerService
+@inject Tutor.Ingestion.Parsers.ParserRegistry Parsers
 @inject Tutor.Shared.Services.CourseAuthoringActions Authoring
 @using Microsoft.AspNetCore.Components.Authorization
 @implements IDisposable
@@ -697,14 +697,18 @@
                     <div class="form-group">
                         <label id="upload-document-label">Upload Document</label>
                         <div class="file-upload-area">
-                            <button class="settings-btn" type="button" aria-labelledby="upload-document-label" @onclick="PickFile">Choose File</button>
-                            @if (!string.IsNullOrEmpty(uploadedFileName))
+                            <InputFile OnChange="OnDocumentPicked" accept="@UploadAccept" aria-labelledby="upload-document-label" disabled="@isReadingUpload" />
+                            @if (isReadingUpload)
+                            {
+                                <span class="file-hint" aria-live="polite">Reading @uploadedFileName...</span>
+                            }
+                            else if (!string.IsNullOrEmpty(uploadedFileName))
                             {
                                 <span class="file-name" aria-live="polite">@uploadedFileName</span>
                             }
                             else
                             {
-                                <span class="file-hint">Supports .txt, .docx</span>
+                                <span class="file-hint">Supports PDF, EPUB, DOCX, HTML and TXT</span>
                             }
                         </div>
                     </div>
@@ -1568,58 +1572,78 @@ private string resourceContent = "";
         return sanitized.ToLowerInvariant().Replace(' ', '-');
     }
 
-    private async Task PickFile()
+    private const long MaxDocumentBytes = 100L * 1024 * 1024;
+
+    private static readonly Dictionary<string, ResourceType> UploadTypes = new(StringComparer.OrdinalIgnoreCase)
     {
+        [".pdf"] = ResourceType.Pdf,
+        [".epub"] = ResourceType.Epub,
+        [".docx"] = ResourceType.Docx,
+        [".html"] = ResourceType.Html,
+        [".htm"] = ResourceType.Html,
+        [".txt"] = ResourceType.Txt,
+    };
+
+    private static readonly string UploadAccept = string.Join(",", UploadTypes.Keys);
+
+    private bool isReadingUpload;
+
+    // The browser stream is async-only and parsers (PdfPig, zip readers) need a seekable one,
+    // so the upload is buffered in memory and handed to the same parser the CLI's import uses.
+    private async Task OnDocumentPicked(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        var extension = Path.GetExtension(file.Name);
+        var parser = Parsers.Resolve(file.Name);
+        if (!UploadTypes.TryGetValue(extension, out var type) || parser == null)
+        {
+            statusMessage = "Unsupported file type. Choose a PDF, EPUB, DOCX, HTML or TXT file.";
+            return;
+        }
+
+        isReadingUpload = true;
+        uploadedFileName = file.Name;
+        statusMessage = "";
         try
         {
-            var picked = await FilePickerService.PickFileAsync(new[] { ".txt", ".docx", ".pdf" });
-
-            if (picked != null)
+            using var buffer = new MemoryStream();
+            await using (var source = file.OpenReadStream(MaxDocumentBytes))
             {
-                uploadedFileName = picked.FileName;
-                var extension = Path.GetExtension(picked.FileName).ToLowerInvariant();
-
-                using var stream = picked.Stream;
-
-                switch (extension)
-                {
-                    case ".txt":
-                        uploadedFileType = ResourceType.Txt;
-                        using (var reader = new StreamReader(stream))
-                        {
-                            fullFileContent = await reader.ReadToEndAsync();
-                        }
-                        break;
-
-                    case ".docx":
-                        uploadedFileType = ResourceType.Docx;
-                        fullFileContent = await ReadDocxAsync(stream);
-                        break;
-
-                    case ".pdf":
-                        uploadedFileType = ResourceType.Pdf;
-                        fullFileContent = await ReadPdfAsync(stream);
-                        break;
-
-                    default:
-                        statusMessage = "Unsupported file type.";
-                        return;
-                }
-
-                // Also set resourceContent for saving
-                resourceContent = fullFileContent;
-
-                if (string.IsNullOrEmpty(resourceTitle))
-                {
-                    resourceTitle = Path.GetFileNameWithoutExtension(picked.FileName);
-                }
-
-                statusMessage = $"File loaded: {fullFileContent.Length} characters";
+                await source.CopyToAsync(buffer);
             }
+            buffer.Position = 0;
+
+            var book = await parser.ParseAsync(buffer, file.Name);
+            if (string.IsNullOrWhiteSpace(book.PlainText))
+            {
+                uploadedFileName = "";
+                statusMessage = $"No text could be read from {file.Name}.";
+                return;
+            }
+
+            uploadedFileType = type;
+            fullFileContent = book.PlainText;
+            resourceContent = fullFileContent;
+
+            if (string.IsNullOrEmpty(resourceTitle))
+                resourceTitle = string.IsNullOrWhiteSpace(book.Title) ? Path.GetFileNameWithoutExtension(file.Name) : book.Title.Trim();
+            if (string.IsNullOrEmpty(resourceAuthor) && !string.IsNullOrWhiteSpace(book.Author))
+                resourceAuthor = book.Author.Trim();
+            if (string.IsNullOrEmpty(resourceDescription) && !string.IsNullOrWhiteSpace(book.Description))
+                resourceDescription = book.Description.Trim();
+
+            statusMessage = $"File loaded: {fullFileContent.Length:N0} characters";
+            if (book.Warnings.Count > 0)
+                statusMessage += " (" + string.Join(" ", book.Warnings) + ")";
         }
         catch (Exception ex)
         {
+            uploadedFileName = "";
             statusMessage = "Error reading file: " + ex.Message;
+        }
+        finally
+        {
+            isReadingUpload = false;
         }
     }
 
@@ -1631,35 +1655,6 @@ private string resourceContent = "";
         return fullFileContent.Length <= 500 
             ? fullFileContent 
             : fullFileContent[..500];
-    }
-
-    private async Task<string> ReadDocxAsync(Stream stream)
-    {
-        try
-        {
-            using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
-            var entry = archive.GetEntry("word/document.xml");
-
-            if (entry == null)
-                return "[Could not read DOCX file]";
-
-            using var entryStream = entry.Open();
-            using var reader = new StreamReader(entryStream);
-            var xml = await reader.ReadToEndAsync();
-
-            var text = System.Text.RegularExpressions.Regex.Replace(xml, "<[^>]+>", " ");
-            text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
-            return text.Trim();
-        }
-        catch
-        {
-            return "[Error reading DOCX file]";
-        }
-    }
-
-    private Task<string> ReadPdfAsync(Stream stream)
-    {
-        return Task.FromResult("[PDF content extraction requires additional libraries. Please copy-paste the text content instead, or convert to .txt/.docx format.]");
     }
 
     // Course management
