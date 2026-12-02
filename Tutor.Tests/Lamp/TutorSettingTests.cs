@@ -670,6 +670,7 @@ public class TutorSettingTests
     private static Func<Task<int>> RateLimitedAttempt(TutorSettingsSource settings, string policy)
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddTutorRateLimits(settings);
         var sp = services.BuildServiceProvider();
         var appBuilder = new ApplicationBuilder(sp);
