@@ -155,6 +155,11 @@
             Fail(ex.Message);
             return false;
         }
+        catch (Exception ex)
+        {
+            Fail($"Could not complete that action: {ex.Message}");
+            return false;
+        }
     }
 
     private async Task RefreshListAsync() =>
