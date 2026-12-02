@@ -17,6 +17,11 @@
         @* Per-user AI limit reached (TUT-T59). *@
         <p class="status-message error" role="alert">@_limitMessage</p>
     }
+    @if (_startError is not null)
+    {
+        @* A start that produced no session says so instead of silently doing nothing (TUT-T145). *@
+        <p class="status-message error" role="alert">@_startError</p>
+    }
 
     @if (string.IsNullOrEmpty(CourseId) || _course == null)
     {
@@ -154,6 +159,7 @@
     private string _userAnswer = "";
     private string? _feedback;
     private string? _limitMessage;
+    private string? _startError;
     private Course? _course;
     private CourseStructure? _structure;
     private QuizQuestion? _currentQuestion;
@@ -214,18 +220,26 @@
         if (_structure == null) return;
         _starting = true;
         _limitMessage = null;
+        _startError = null;
         _examResult = null;
         _certificate = null;
         _feedback = null;
         StateHasChanged();
         try
         {
-            await FinalExamService.StartAsync(_structure);
+            var session = await FinalExamService.StartAsync(_structure);
             _currentQuestion = QuizService.GetCurrentQuestion();
+            if (session == null)
+                _startError = NoExamMessage;
         }
         catch (LlmLimitReachedException ex)
         {
             _limitMessage = ex.Message;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Error($"FinalExamTab: starting the exam failed - {ex.Message}", ex);
+            _startError = NoExamMessage;
         }
         finally
         {
@@ -233,6 +247,9 @@
             StateHasChanged();
         }
     }
+
+    private const string NoExamMessage =
+        "Couldn't start the final exam right now. Try again in a moment.";
 
     private async Task SubmitAnswer()
     {
