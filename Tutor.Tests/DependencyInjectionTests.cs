@@ -88,7 +88,6 @@ services.AddSingleton<IIngestionPaths, TutorIngestionPaths>();
         services.AddSingleton<CourseStructureService>();
         services.AddSingleton<ResourceProcessingService>();
         services.AddSingleton<KnowledgeGraphBuildService>();
-        services.AddSingleton<LogStorageService>();
 
         // Background queue
         services.AddSingleton<BackgroundQueueStorageService>();
@@ -185,7 +184,6 @@ services.AddSingleton<IIngestionPaths, TutorIngestionPaths>();
     [TestCase(typeof(CourseStructureService))]
     [TestCase(typeof(ResourceProcessingService))]
     [TestCase(typeof(KnowledgeGraphBuildService))]
-    [TestCase(typeof(LogStorageService))]
     [TestCase(typeof(BackgroundQueueStorageService))]
     [TestCase(typeof(ResourceUploadTaskHandler))]
     [TestCase(typeof(ResourceFormatTaskHandler))]

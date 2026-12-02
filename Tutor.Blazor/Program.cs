@@ -212,11 +212,8 @@ builder.Services.AddSingleton<ResourceProcessingService>();
 // Knowledge graph build service (async graph building with queue)
 builder.Services.AddSingleton<KnowledgeGraphBuildService>();
 
-// Logging storage service (persists logs to file)
-builder.Services.AddSingleton<LogStorageService>();
-
-// Bridges Log.Info/Warn/Error/... (unchanged call sites) into the shared MindAttic.Log pipeline
-// alongside the existing JSON persistence above — see MindAtticLogBridge's own doc comment.
+// Bridges Log.Info/Warn/Error/... (unchanged call sites) into the shared MindAttic.Log pipeline —
+// the one place log entries are persisted; see MindAtticLogBridge's own doc comment.
 builder.Services.AddSingleton<MindAtticLogBridge>();
 
 // Background queue services
@@ -308,10 +305,6 @@ using (var scope = app.Services.CreateScope())
     Console.WriteLine($"[auth] legacy user import: {imported} account(s) migrated.");
     await sp.GetRequiredService<MindAttic.Authentication.Services.AuthBootstrapper>().SeedAdminAsync();
 }
-
-// Initialize services that need startup initialization
-var logStorage = app.Services.GetRequiredService<LogStorageService>();
-logStorage.Initialize();
 
 // Starts bridging Log.* calls into MindAttic.Log from this point on (constructor subscribes).
 _ = app.Services.GetRequiredService<MindAtticLogBridge>();
