@@ -304,6 +304,7 @@ public static class BackgroundQueueService
         {
             TaskType = BackgroundTaskType.CourseStructureBuild,
             DisplayName = $"Build course: {courseName}",
+            CourseId = courseId,
             PayloadJson = JsonSerializer.Serialize(payload),
             Priority = 110, // After concept-map builds, which it depends on
             MaxRetries = 5
@@ -334,6 +335,16 @@ public static class BackgroundQueueService
     public static IReadOnlyList<BackgroundQueueItem> GetAllTasks()
     {
         lock (itemsLock) return state.Items.OrderByDescending(i => i.CreatedAt).ToList();
+    }
+
+    /// <summary>
+    /// Gets the most recently created task of the given type for a course, or null when there is none.
+    /// </summary>
+    public static BackgroundQueueItem? GetLatestCourseTask(BackgroundTaskType taskType, string courseId)
+    {
+        lock (itemsLock) return state.Items
+            .Where(i => i.TaskType == taskType && i.CourseId == courseId)
+            .MaxBy(i => i.CreatedAt);
     }
 
     /// <summary>
