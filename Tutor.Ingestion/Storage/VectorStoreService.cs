@@ -333,8 +333,6 @@ public sealed class VectorStoreService : IVectorStore
 
     private async Task SaveChunksAsync(List<ContentChunk> chunks)
     {
-        cachedChunks = chunks;
-        
         try
         {
             var json = JsonSerializer.Serialize(chunks, new JsonSerializerOptions { WriteIndented = false });
@@ -345,7 +343,12 @@ public sealed class VectorStoreService : IVectorStore
         catch (Exception ex)
         {
             IngestionLog.Error($"VectorStore: failed to persist chunks to {ChunksFilePath} - {ex.Message}", ex);
+            throw;
         }
+
+        // Only reflect the new state in the cache once it is actually on disk, so a failed
+        // write leaves cachedChunks matching the file instead of silently running ahead of it.
+        cachedChunks = chunks;
     }
 
     /// <summary>
