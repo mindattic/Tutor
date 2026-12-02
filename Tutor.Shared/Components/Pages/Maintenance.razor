@@ -2,6 +2,7 @@
 @using Tutor.Core.Services
 @using Tutor.Core.Services.Logging
 @inject FileResourceService FileResourceService
+@inject LogStorageService LogStorageService
 @inject ConceptMapStorageService ConceptMapStorageService
 @implements IDisposable
 @attribute [Authorize(Policy = MaPolicies.Admin)]
@@ -224,8 +225,7 @@
 
     private void ClearLogs()
     {
-        Log.Store.Clear();
-        Log.Info("Logs cleared");
+        LogStorageService.ClearPersistedLogs();
         status = "All logs cleared.";
     }
 }

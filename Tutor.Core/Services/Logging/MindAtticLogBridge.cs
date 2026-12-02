@@ -10,12 +10,12 @@ namespace Tutor.Core.Services.Logging;
 /// Bridges Tutor's own <see cref="Log"/>/<see cref="LogStore"/> facade into the shared
 /// MindAttic.Log pipeline, so every <c>Log.Info(...)</c>/<c>Log.Error(...)</c> call site —
 /// unchanged — lands in a queryable standalone <c>MindAttic.Log.db</c> (Phase 2, MindAttic.Log
-/// 3.0.0 — see its docs/BIBLE.md §1.1) that MindAttic.Log.Reader can open.
+/// 3.0.0 — see its docs/BIBLE.md §1.1) that MindAttic.Log.Reader can open, instead of only the
+/// single <c>app-logs.json</c> file <see cref="LogStorageService"/> rewrites in full on every save.
 /// <para>
-/// This is the only place log entries are persisted (TUT-T140 retired the old
-/// <c>LogStorageService</c>, whose save-every-10-entries debounce rewrote its whole in-memory
-/// store on every save once the ring buffer filled). The live in-app log viewer still reads
-/// <see cref="Log.Store"/> directly, in memory, for the current session.
+/// Additive, not a replacement: <see cref="LogStorageService"/>'s JSON persistence is untouched,
+/// so the live in-app log viewer (which reads <see cref="Log.Store"/> directly, not this file)
+/// keeps working exactly as before.
 /// </para>
 /// </summary>
 public sealed class MindAtticLogBridge : IDisposable

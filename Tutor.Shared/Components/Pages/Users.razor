@@ -1,10 +1,13 @@
 @page "/users"
 @attribute [Authorize(Policy = MaPolicies.Admin)]
+@using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using MindAttic.Authentication
 @using MindAttic.Authentication.Services
 @using MindAttic.Authentication.Options
-@inject IUserAdminService UserAdmin
+@using Tutor.Shared.Services
+@inject UserAdminActions AdminActions
 @inject PasswordPolicyDescriptor Policy
 
 <PageTitle>User Management</PageTitle>
@@ -117,9 +120,17 @@
     private string statusMessage = "";
     private bool isError;
 
+    // Every state-changing handler below goes through UserAdminActions, which re-checks the circuit's
+    // principal against the Admin policy on the server. The page-level [Authorize(Policy = MaPolicies.Admin)]
+    // attribute only gates initial navigation; a Blazor Server event handler keeps running with whatever
+    // principal the circuit carries even if it goes stale while the circuit stays open.
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private async Task<ClaimsPrincipal> UserAsync() => (await AuthState).User;
+
     protected override async Task OnInitializedAsync() => await LoadUsers();
 
-    private async Task LoadUsers() => users = await UserAdmin.ListAsync();
+    private async Task LoadUsers() => users = await AdminActions.ListAsync(await UserAsync());
 
     private void Edit(AuthUserSummary u)
     {
@@ -145,21 +156,34 @@
         {
             if (string.IsNullOrWhiteSpace(editing.UserName)) { Fail("Username is required."); return; }
             if (string.IsNullOrWhiteSpace(newPassword)) { Fail("Password is required for new users."); return; }
-            var r = await UserAdmin.CreateAsync(userName: editing.UserName, email: editing.Email, role: editing.Role,
-                                                password: newPassword, mustChangePassword: true);
-            if (!r.Ok) { Fail(r.Error ?? "Could not create the user."); return; }
         }
-        else
+
+        try
         {
-            var profile = await UserAdmin.UpdateProfileAsync(editing.Id, editing.Email);
-            if (!profile.Ok) { Fail(profile.Error ?? "Could not update the profile."); return; }
-            var role = await UserAdmin.SetRoleAsync(editing.Id, editing.Role);
-            if (!role.Ok) { Fail(role.Error ?? "Could not change the role."); return; }
-            if (!string.IsNullOrWhiteSpace(newPassword))
+            var user = await UserAsync();
+            if (isNew)
             {
-                var pwd = await UserAdmin.ResetPasswordAsync(editing.Id, newPassword, requireChange: true);
-                if (!pwd.Ok) { Fail(pwd.Error ?? "Could not reset the password."); return; }
+                var r = await AdminActions.CreateAsync(user, userName: editing.UserName, email: editing.Email, role: editing.Role,
+                                                    password: newPassword, mustChangePassword: true);
+                if (!r.Ok) { Fail(r.Error ?? "Could not create the user."); return; }
             }
+            else
+            {
+                var profile = await AdminActions.UpdateProfileAsync(user, editing.Id, editing.Email);
+                if (!profile.Ok) { Fail(profile.Error ?? "Could not update the profile."); return; }
+                var role = await AdminActions.SetRoleAsync(user, editing.Id, editing.Role);
+                if (!role.Ok) { Fail(role.Error ?? "Could not change the role."); return; }
+                if (!string.IsNullOrWhiteSpace(newPassword))
+                {
+                    var pwd = await AdminActions.ResetPasswordAsync(user, editing.Id, newPassword, requireChange: true);
+                    if (!pwd.Ok) { Fail(pwd.Error ?? "Could not reset the password."); return; }
+                }
+            }
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Fail(ex.Message);
+            return;
         }
 
         await LoadUsers();
@@ -169,8 +193,16 @@
     private async Task DeactivateUser()
     {
         if (editing == null || isNew) return;
-        var r = await UserAdmin.SetActiveAsync(editing.Id, active: false);
-        if (!r.Ok) { Fail(r.Error ?? "Could not deactivate the user."); return; }
+        try
+        {
+            var r = await AdminActions.SetActiveAsync(await UserAsync(), editing.Id, active: false);
+            if (!r.Ok) { Fail(r.Error ?? "Could not deactivate the user."); return; }
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Fail(ex.Message);
+            return;
+        }
         editing = null; statusMessage = "";
         await LoadUsers();
     }
