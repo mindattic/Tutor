@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Http;
-using MindAttic.Authentication;
 using Tutor.Core.Models;
 
 namespace Tutor.Core.Services;
@@ -10,7 +8,6 @@ namespace Tutor.Core.Services;
 public class QuizService
 {
     private readonly IQuizController quizController;
-    private readonly IHttpContextAccessor httpContextAccessor;
     private QuizSession? currentSession;
 
     // The result saved when the current session completed. GetCurrentResult hands back this same
@@ -21,18 +18,10 @@ public class QuizService
     /// <summary>Event fired when quiz session state changes</summary>
     public event Action? OnQuizStateChanged;
 
-    public QuizService(IQuizController quizController, IHttpContextAccessor httpContextAccessor)
+    public QuizService(IQuizController quizController)
     {
         this.quizController = quizController;
-        this.httpContextAccessor = httpContextAccessor;
     }
-
-    // The MindAttic.Authentication user id (AuthUser.Id) from the current principal. NOTE: in a
-    // long-lived Blazor Server circuit HttpContext is null after the initial render, so this resolves
-    // to "anonymous" for in-circuit quiz starts. TODO: thread the user id from the calling component's
-    // AuthenticationState for reliable per-user quiz attribution (pre-existing single-session singleton).
-    private string CurrentUserId =>
-        httpContextAccessor.HttpContext?.User.FindFirst(MaClaims.UserId)?.Value ?? "anonymous";
 
     /// <summary>Gets whether there's an active quiz session</summary>
     public bool HasActiveSession => currentSession != null && !currentSession.IsComplete;
@@ -41,16 +30,16 @@ public class QuizService
     public QuizSession? CurrentSession => currentSession;
 
     /// <summary>
-    /// Start a new quiz session for the given sections.
+    /// Start a new quiz session for the given sections, attributed to <paramref name="userId"/>
+    /// (the caller's MindAttic.Authentication user id, sourced from its own AuthenticationState).
     /// </summary>
     public async Task<QuizSession?> StartQuizAsync(
+        string userId,
         string courseId,
         List<string> sectionIds,
         List<string> conceptIds,
         int questionCount = 5)
     {
-        var userId = CurrentUserId;
-        
         var questions = await quizController.GenerateQuestionsAsync(
             courseId, sectionIds, conceptIds, questionCount);
 
@@ -140,29 +129,28 @@ public class QuizService
     }
 
     /// <summary>
-    /// Get quiz history for the current user.
+    /// Get quiz history for <paramref name="userId"/> (the caller's MindAttic.Authentication user id).
     /// </summary>
-    public async Task<List<QuizResult>> GetQuizHistoryAsync(string? courseId = null)
+    public async Task<List<QuizResult>> GetQuizHistoryAsync(string userId, string? courseId = null)
     {
-        var userId = CurrentUserId;
         return await quizController.GetQuizResultsAsync(userId, courseId);
     }
 
     /// <summary>
     /// Check if a section's quiz has been completed.
     /// </summary>
-    public async Task<bool> IsSectionQuizCompletedAsync(string courseId, string sectionId)
+    public async Task<bool> IsSectionQuizCompletedAsync(string userId, string courseId, string sectionId)
     {
-        var history = await GetQuizHistoryAsync(courseId);
+        var history = await GetQuizHistoryAsync(userId, courseId);
         return history.Any(r => r.SectionIds.Contains(sectionId) && r.Passed);
     }
 
     /// <summary>
     /// Get the best score for a section.
     /// </summary>
-    public async Task<double?> GetBestScoreForSectionAsync(string courseId, string sectionId)
+    public async Task<double?> GetBestScoreForSectionAsync(string userId, string courseId, string sectionId)
     {
-        var history = await GetQuizHistoryAsync(courseId);
+        var history = await GetQuizHistoryAsync(userId, courseId);
         var sectionResults = history.Where(r => r.SectionIds.Contains(sectionId)).ToList();
         
         if (sectionResults.Count == 0)

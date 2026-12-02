@@ -34,11 +34,12 @@ public sealed class FinalExamService
 
     /// <summary>
     /// Starts the final exam: a comprehensive quiz drawn from every section and concept in the
-    /// course. Returns null if no questions could be sourced. The returned session is flagged as
-    /// the final exam with the higher passing score, so the resulting <see cref="QuizResult"/>
-    /// carries both through <see cref="QuizSession.ToResult"/>.
+    /// course, attributed to <paramref name="userId"/> (the caller's MindAttic.Authentication user
+    /// id, sourced from its own AuthenticationState). Returns null if no questions could be
+    /// sourced. The returned session is flagged as the final exam with the higher passing score,
+    /// so the resulting <see cref="QuizResult"/> carries both through <see cref="QuizSession.ToResult"/>.
     /// </summary>
-    public async Task<QuizSession?> StartAsync(CourseStructure structure)
+    public async Task<QuizSession?> StartAsync(string userId, CourseStructure structure)
     {
         var sectionIds = structure.GetLessonsInOrder()
             .SelectMany(l => l.GetAllSectionsFlattened())
@@ -47,7 +48,7 @@ public sealed class FinalExamService
             .ToList();
         var conceptIds = structure.GetAllConceptIdsInOrder().Distinct().ToList();
 
-        var session = await quizService.StartQuizAsync(structure.CourseId, sectionIds, conceptIds, QuestionCount);
+        var session = await quizService.StartQuizAsync(userId, structure.CourseId, sectionIds, conceptIds, QuestionCount);
         if (session != null)
         {
             session.IsFinalExam = true;

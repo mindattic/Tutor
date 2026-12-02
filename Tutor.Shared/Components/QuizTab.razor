@@ -1,5 +1,7 @@
 @using Tutor.Core.Models
 @using Tutor.Core.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using MindAttic.Authentication
 @inject QuizService QuizService
 @inject CourseService CourseService
 @inject ConceptMapStorageService ConceptMapStorageService
@@ -286,6 +288,17 @@ private List<QuizResult> _quizHistory = [];
 private List<string> _conceptIds = [];
 private bool _isSectionQuiz => !string.IsNullOrEmpty(SectionId);
 
+[CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+// Current user id from the MindAttic.Authentication principal (AuthUser.Id, ma:uid). Falls back
+// when unauthenticated (shouldn't happen here).
+private async Task<string> GetCurrentUserIdAsync()
+{
+    if (AuthState is null) return "default";
+    var user = (await AuthState).User;
+    return user.FindFirst(MaClaims.UserId)?.Value ?? "default";
+}
+
 protected override async Task OnInitializedAsync()
 {
     QuizService.OnQuizStateChanged += HandleQuizStateChanged;
@@ -338,7 +351,8 @@ private async Task LoadDataAsync()
         }
 
             // Load quiz history
-            _quizHistory = await QuizService.GetQuizHistoryAsync(CourseId);
+            var userId = await GetCurrentUserIdAsync();
+            _quizHistory = await QuizService.GetQuizHistoryAsync(userId, CourseId);
 
             // Update current question if quiz is active
             _currentQuestion = QuizService.GetCurrentQuestion();
@@ -399,8 +413,9 @@ private async Task LoadDataAsync()
         {
             var sectionIds = _isSectionQuiz ? [SectionId!] : new List<string>();
             var questionCount = GetQuestionCount();
-            
-            var session = await QuizService.StartQuizAsync(CourseId, sectionIds, _conceptIds, questionCount);
+            var userId = await GetCurrentUserIdAsync();
+
+            var session = await QuizService.StartQuizAsync(userId, CourseId, sectionIds, _conceptIds, questionCount);
             _currentQuestion = QuizService.GetCurrentQuestion();
             if (session == null)
                 _startError = NoQuizMessage;

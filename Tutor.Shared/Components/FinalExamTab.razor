@@ -227,7 +227,8 @@
         StateHasChanged();
         try
         {
-            var session = await FinalExamService.StartAsync(_structure);
+            var (userId, _) = await GetCurrentUserAsync();
+            var session = await FinalExamService.StartAsync(userId, _structure);
             _currentQuestion = QuizService.GetCurrentQuestion();
             if (session == null)
                 _startError = NoExamMessage;

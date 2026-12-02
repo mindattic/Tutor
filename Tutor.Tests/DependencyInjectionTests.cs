@@ -62,8 +62,8 @@ services.AddSingleton<IIngestionPaths, TutorIngestionPaths>();
         services.AddSingleton<InstructionsService>();
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ThemeService>();
-        services.AddSingleton<AppUiState>();
-        services.AddSingleton<SideNavService>();
+        services.AddScoped<AppUiState>();
+        services.AddScoped<SideNavService>();
         services.AddSingleton<FileResourceService>();
         services.AddSingleton<CourseService>();
         services.AddSingleton<CoreConceptService>();
@@ -96,10 +96,8 @@ services.AddSingleton<IIngestionPaths, TutorIngestionPaths>();
         services.AddSingleton<ConceptMapBuildTaskHandler>();
         services.AddSingleton<CourseStructureBuildTaskHandler>();
 
-        // Auth comes from MindAttic.Authentication. QuizService reads identity from IHttpContextAccessor; the full
-        // auth stack (AddMindAtticAuthentication) is exercised by the importer/admin NUnit tests, not
-        // this lightweight container check.
-        services.AddHttpContextAccessor();
+        // Auth comes from MindAttic.Authentication. The full auth stack (AddMindAtticAuthentication)
+        // is exercised by the importer/admin NUnit tests, not this lightweight container check.
         services.AddSingleton<UserStorageService>();
 
         // News
@@ -160,8 +158,6 @@ services.AddSingleton<IIngestionPaths, TutorIngestionPaths>();
     [TestCase(typeof(InstructionsService))]
     [TestCase(typeof(SettingsService))]
     [TestCase(typeof(ThemeService))]
-    [TestCase(typeof(AppUiState))]
-    [TestCase(typeof(SideNavService))]
     [TestCase(typeof(FileResourceService))]
     [TestCase(typeof(CourseService))]
     [TestCase(typeof(CoreConceptService))]
@@ -215,9 +211,12 @@ services.AddSingleton<IIngestionPaths, TutorIngestionPaths>();
 
     // QuizService and FinalExamService are scoped (one per circuit, TUT-T152): the in-progress
     // quiz session lives in mutable instance fields, and a singleton let two concurrently-quizzing
-    // users stomp each other's session.
+    // users stomp each other's session. AppUiState and SideNavService are scoped for the same
+    // reason (TUT-T144): activeTab/sideNavNodes/selectedNodeId are per-user navigation state.
     [TestCase(typeof(QuizService))]
     [TestCase(typeof(FinalExamService))]
+    [TestCase(typeof(AppUiState))]
+    [TestCase(typeof(SideNavService))]
     public void ScopedQuizService_ResolvesWithinScope(Type serviceType)
     {
         using var sp = BuildTestContainer();
@@ -234,6 +233,17 @@ services.AddSingleton<IIngestionPaths, TutorIngestionPaths>();
         using var scopeB = sp.CreateScope();
         var a = scopeA.ServiceProvider.GetRequiredService<QuizService>();
         var b = scopeB.ServiceProvider.GetRequiredService<QuizService>();
+        Assert.That(b, Is.Not.SameAs(a));
+    }
+
+    [Test]
+    public void AppUiState_IsScopedNotSharedAcrossCircuits()
+    {
+        using var sp = BuildTestContainer();
+        using var scopeA = sp.CreateScope();
+        using var scopeB = sp.CreateScope();
+        var a = scopeA.ServiceProvider.GetRequiredService<AppUiState>();
+        var b = scopeB.ServiceProvider.GetRequiredService<AppUiState>();
         Assert.That(b, Is.Not.SameAs(a));
     }
 
