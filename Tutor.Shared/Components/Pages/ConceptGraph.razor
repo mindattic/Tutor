@@ -4,6 +4,7 @@
 @attribute [Authorize(Policy = TutorPolicies.Author)]
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
+@using MindAttic.Authentication
 @using Tutor.Shared.Services
 @inject CourseAuthoringActions Authoring
 @using Tutor.Core.Models
@@ -329,6 +330,13 @@
     private async Task<System.Security.Claims.ClaimsPrincipal?> CurrentUserAsync() =>
         AuthState is null ? null : (await AuthState).User;
 
+    // MindAttic.Authentication user id (AuthUser.Id, ma:uid) of the signed-in user (TUT-T309).
+    private async Task<string?> CurrentUserIdAsync()
+    {
+        var user = await CurrentUserAsync();
+        return user?.FindFirst(MaClaims.UserId)?.Value ?? user?.Identity?.Name;
+    }
+
     private string? activeCourseId;
     private Course? activeCourse;
     private List<CourseResource> resources = [];
@@ -363,7 +371,8 @@
         try
         {
             // Get active course
-            activeCourseId = await CourseService.GetActiveCourseIdAsync();
+            var userId = await CurrentUserIdAsync();
+            activeCourseId = await CourseService.GetActiveCourseIdAsync(userId);
             
             if (!string.IsNullOrEmpty(activeCourseId))
             {

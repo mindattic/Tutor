@@ -643,7 +643,7 @@ protected override async Task OnInitializedAsync()
 
     private async Task LoadCourseState()
     {
-        activeCourse = await CourseService.GetActiveCourseAsync();
+        activeCourse = await CourseService.GetActiveCourseAsync(currentUserId);
         selectedCourseId = activeCourse?.Id ?? "";
     }
 
@@ -657,7 +657,7 @@ protected override async Task OnInitializedAsync()
             return;
 
         // Set as active course
-        await CourseService.SetActiveCourseAsync(newCourse.Id);
+        await CourseService.SetActiveCourseAsync(newCourse.Id, currentUserId);
         activeCourse = newCourse;
 
         // Book the old section's reading time before the lesson state resets

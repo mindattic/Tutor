@@ -28,8 +28,8 @@
     protected override async Task OnInitializedAsync()
     {
         // [Authorize] + AuthorizeRouteView guarantee an authenticated user here.
-        activeCourse = await CourseService.GetActiveCourseAsync();
         userId = await GetUserIdAsync();
+        activeCourse = await CourseService.GetActiveCourseAsync(userId);
 
         // Set up side nav for Learn tab
         UiState.SetActiveTab(TopTab.Learn);

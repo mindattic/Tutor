@@ -77,7 +77,7 @@ public sealed class CourseDeleteService
     /// Cascades the delete. Returns the executed plan, or null when the course
     /// does not exist.
     /// </summary>
-    public async Task<CourseDeletePlan?> DeleteAsync(string courseId, CancellationToken ct = default)
+    public async Task<CourseDeletePlan?> DeleteAsync(string courseId, string? userId = null, CancellationToken ct = default)
     {
         var course = await courseService.GetCourseAsync(courseId);
         var plan = await PlanAsync(courseId, ct);
@@ -120,7 +120,7 @@ public sealed class CourseDeleteService
             catch (Exception ex) { Log.Warn($"CourseDeleteService: could not delete merged concept map {collectionId} - {ex.Message}"); }
         }
 
-        await courseService.DeleteCourseAsync(plan.CourseId);
+        await courseService.DeleteCourseAsync(plan.CourseId, userId);
 
         Log.Info($"CourseDeleteService: deleted course '{plan.CourseName}' ({plan.CourseId}) " +
                  $"with {plan.ResourceCount} resources and {plan.ConceptMapCount} concept maps");

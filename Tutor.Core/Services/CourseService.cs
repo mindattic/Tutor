@@ -9,7 +9,12 @@ public sealed class CourseService
 {
     private const string ResourcesKey = "COURSE_RESOURCES_DATA";
     private const string CoursesKey = "COURSES_DATA";
-    private const string ActiveCourseKey = "ACTIVE_COURSE";
+    private const string ActiveCourseKeyPrefix = "ACTIVE_COURSE_";
+    private const string DefaultUserId = "default";
+
+    // Active course is per-user (TUT-T309), keyed by the signed-in user id so one student's
+    // active course never shows up or gets cleared for another.
+    private static string GetActiveCourseKey(string? userId) => $"{ActiveCourseKeyPrefix}{userId ?? DefaultUserId}";
 
     private readonly ISecurePreferences securePreferences;
     private readonly ChunkingService chunkingService;
@@ -432,7 +437,7 @@ public sealed class CourseService
         finally { gate.Release(); }
     }
 
-    public async Task DeleteCourseAsync(string id)
+    public async Task DeleteCourseAsync(string id, string? userId = null)
     {
         Course? course;
         await gate.WaitAsync();
@@ -452,10 +457,10 @@ public sealed class CourseService
         if (course != null)
         {
             // Clear active course if it was deleted
-            var activeId = await GetStoredActiveCourseIdAsync();
+            var activeId = await GetStoredActiveCourseIdAsync(userId);
             if (activeId == id)
             {
-                await ClearActiveCourseAsync();
+                await ClearActiveCourseAsync(userId);
             }
             Log.Info($"CourseService: Course '{course.Name}' deleted");
         }
@@ -683,36 +688,37 @@ public sealed class CourseService
         return await conceptMapCollectionService.LoadWithConceptMapsAsync(course.ConceptMapCollectionId, ct);
     }
 
-    // Active course management
-    public async Task SetActiveCourseAsync(string? courseId)
+    // Active course management, per signed-in user (TUT-T309); userId defaults to a shared
+    // "default" bucket when the caller has none (unauthenticated contexts, the CLI).
+    public async Task SetActiveCourseAsync(string? courseId, string? userId = null)
     {
         if (string.IsNullOrEmpty(courseId))
         {
-            await ClearActiveCourseAsync();
+            await ClearActiveCourseAsync(userId);
         }
         else
         {
-            await securePreferences.SetAsync(ActiveCourseKey, courseId);
+            await securePreferences.SetAsync(GetActiveCourseKey(userId), courseId);
         }
     }
 
     /// <summary>The active course's id, after the same unloaded-course check as
     /// <see cref="GetActiveCourseAsync"/> (so it never names an unloaded course).</summary>
-    public async Task<string?> GetActiveCourseIdAsync()
+    public async Task<string?> GetActiveCourseIdAsync(string? userId = null)
     {
-        var storedId = await GetStoredActiveCourseIdAsync();
+        var storedId = await GetStoredActiveCourseIdAsync(userId);
         if (string.IsNullOrEmpty(storedId) || installedCourses == null)
             return storedId;
         if (await installedCourses.IsEnabledAsync(storedId))
             return storedId;
-        return (await GetActiveCourseAsync())?.Id;
+        return (await GetActiveCourseAsync(userId))?.Id;
     }
 
-    private async Task<string?> GetStoredActiveCourseIdAsync()
+    private async Task<string?> GetStoredActiveCourseIdAsync(string? userId = null)
     {
         try
         {
-            return await securePreferences.GetAsync(ActiveCourseKey);
+            return await securePreferences.GetAsync(GetActiveCourseKey(userId));
         }
         catch
         {
@@ -726,9 +732,9 @@ public sealed class CourseService
     /// active course when none is loaded) and returns that, so Chat / LearnTabs / Learn stop
     /// showing a course the library has hidden. The unloaded course's data is untouched.
     /// </summary>
-    public async Task<Course?> GetActiveCourseAsync()
+    public async Task<Course?> GetActiveCourseAsync(string? userId = null)
     {
-        var activeId = await GetStoredActiveCourseIdAsync();
+        var activeId = await GetStoredActiveCourseIdAsync(userId);
         if (string.IsNullOrEmpty(activeId))
             return null;
 
@@ -738,14 +744,14 @@ public sealed class CourseService
 
         var disabled = await installedCourses.GetDisabledCourseIdsAsync();
         var next = (await GetAllCoursesAsync()).FirstOrDefault(c => !disabled.Contains(c.Id));
-        await SetActiveCourseAsync(next?.Id);
+        await SetActiveCourseAsync(next?.Id, userId);
         Log.Info($"CourseService: active course '{course.Name}' is unloaded; switched to {(next == null ? "none" : $"'{next.Name}'")}");
         return next;
     }
 
-    public async Task ClearActiveCourseAsync()
+    public async Task ClearActiveCourseAsync(string? userId = null)
     {
-        await securePreferences.RemoveAsync(ActiveCourseKey);
+        await securePreferences.RemoveAsync(GetActiveCourseKey(userId));
     }
 
     // Reset progress for a course for a given user
@@ -754,10 +760,10 @@ public sealed class CourseService
         try
         {
             // Remove active course if it matches
-            var active = await GetStoredActiveCourseIdAsync();
+            var active = await GetStoredActiveCourseIdAsync(userId);
             if (active == courseId)
             {
-                await ClearActiveCourseAsync();
+                await ClearActiveCourseAsync(userId);
             }
 
             // Remove any stored progress key for this course for this user

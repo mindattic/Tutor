@@ -980,6 +980,17 @@ private string resourceContent = "";
         statusMessage = "Error: " + Tutor.Shared.Services.CourseAuthoringActions.DeniedMessage;
         return false;
     }
+
+    // MindAttic.Authentication user id (AuthUser.Id, ma:uid) of the signed-in user (TUT-T309):
+    // the active-course calls below are attributed to this user, never a shared default.
+    private string? currentUserId;
+
+    private async Task<string?> GetCurrentUserIdAsync()
+    {
+        if (AuthState is null) return null;
+        var user = (await AuthState).User;
+        return user.FindFirst(MindAttic.Authentication.MaClaims.UserId)?.Value ?? user.Identity?.Name;
+    }
     
     // Timer for updating processing time display
     private System.Threading.Timer? processingTimer;
@@ -999,6 +1010,7 @@ private string resourceContent = "";
         BackgroundQueueService.OnTaskCompleted += OnQueueTaskCompleted;
         BackgroundQueueService.OnTaskError += OnQueueTaskError;
 
+        currentUserId = await GetCurrentUserIdAsync();
         await LoadData();
         RefreshProcessingTasks();
         
@@ -1144,7 +1156,7 @@ private string resourceContent = "";
     {
         resources = await CourseService.GetAllResourcesAsync();
         courses = await CourseService.GetAllCoursesAsync();
-        selectedCourseId = await CourseService.GetActiveCourseIdAsync();
+        selectedCourseId = await CourseService.GetActiveCourseIdAsync(currentUserId);
         
         // Load global linking settings
         globalMaxIterations = await Settings.GetOrphanLinkingMaxIterationsAsync();
@@ -1248,7 +1260,7 @@ private string resourceContent = "";
 
     private async Task OnCourseChanged()
     {
-        await CourseService.SetActiveCourseAsync(selectedCourseId);
+        await CourseService.SetActiveCourseAsync(selectedCourseId, currentUserId);
         await LoadKnowledgeBaseInfo();
     }
 
@@ -1692,7 +1704,7 @@ private string resourceContent = "";
         deleteConfirmMessage = $"Are you sure you want to delete \"{course.Name}\"? This will remove the course and its Concept Maps, but resources will remain in the library.";
         pendingDeleteAction = async () =>
         {
-            await CourseService.DeleteCourseAsync(selectedCourseId!);
+            await CourseService.DeleteCourseAsync(selectedCourseId!, currentUserId);
             selectedCourseId = null;
             await LoadData();
         };
@@ -1809,7 +1821,7 @@ private string resourceContent = "";
             newCourseDescription.Trim());
 
         selectedCourseId = course.Id;
-        await CourseService.SetActiveCourseAsync(course.Id);
+        await CourseService.SetActiveCourseAsync(course.Id, currentUserId);
         await LoadData();
         CloseModals();
     }

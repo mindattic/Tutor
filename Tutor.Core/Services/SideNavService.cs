@@ -47,7 +47,7 @@ public sealed class SideNavService
         // Get the active course if not specified
         if (string.IsNullOrEmpty(courseId))
         {
-            var activeCourse = await courseService.GetActiveCourseAsync();
+            var activeCourse = await courseService.GetActiveCourseAsync(userId);
             courseId = activeCourse?.Id;
         }
 
@@ -489,12 +489,12 @@ public sealed class SideNavService
     /// <summary>
     /// Populates the side nav with the list of courses.
     /// </summary>
-    public async Task PopulateCoursesNavAsync(CancellationToken ct = default)
+    public async Task PopulateCoursesNavAsync(string? userId = null, CancellationToken ct = default)
     {
         var nodes = new List<NavNode>();
 
         var courses = await courseService.GetAllCoursesAsync();
-        var activeCourse = await courseService.GetActiveCourseAsync();
+        var activeCourse = await courseService.GetActiveCourseAsync(userId);
 
         if (courses.Count == 0)
         {

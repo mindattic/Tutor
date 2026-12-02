@@ -108,7 +108,7 @@ public sealed class CourseInstallService
     /// </summary>
     public async Task<CourseDeletePlan?> RemoveAsync(string courseId, CancellationToken ct = default)
     {
-        var plan = await deleteService.DeleteAsync(courseId, ct);
+        var plan = await deleteService.DeleteAsync(courseId, ct: ct);
 
         var row = await registry.RemoveAsync(courseId, ct);
         // A side-by-side duplicate of the same key + version shares the one retained blob,
