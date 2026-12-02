@@ -55,6 +55,8 @@
         else
         {
             var activeCourse = courses.FirstOrDefault(c => c.Id == selectedCourseId);
+            var courseBuild = CurrentCourseBuild();
+            var courseBuildActive = isBuildingStructure || courseBuild is { IsTerminal: false };
             if (activeCourse != null)
             {
             <div class="curriculum-info-box active">
@@ -114,11 +116,11 @@
                                         <span>Merge Duplicates</span>
                                     }
                                 </button>
-                                <button class="settings-btn small primary @(isBuildingStructure ? "processing" : "")"
+                                <button class="settings-btn small primary @(courseBuildActive ? "processing" : "")"
                                         @onclick="BuildCourseStructureAsync"
-                                        disabled="@isBuildingStructure"
+                                        disabled="@courseBuildActive"
                                         title="Generate the lesson/section learning path (and quizzes) from this course's concepts">
-                                    @if (isBuildingStructure)
+                                    @if (courseBuildActive)
                                     {
                                         <span>Building...</span>
                                     }
@@ -132,16 +134,32 @@
                         </div>
                     </div>
                     @* Course Structure Build Progress Bar *@
-                    @if (isBuildingStructure)
+                    @if (courseBuildActive)
                     {
+                        var buildRunning = courseBuild is { IsTerminal: false };
+                        var buildStage = buildRunning ? courseBuild!.CurrentOperation : "Preparing concepts...";
                         <div class="merge-progress-container">
                             <div class="merge-progress-bar">
-                                <div class="merge-progress-fill" style="width: @buildProgressPercent%"></div>
+                                <div class="merge-progress-fill" style="width: @(buildRunning ? courseBuild!.Progress : 0)%"></div>
                             </div>
                             <div class="merge-progress-status">
                                 <span class="bi bi-hourglass-split"></span>
-                                <span>@(string.IsNullOrEmpty(buildProgressMessage) ? "Building course structure..." : buildProgressMessage)</span>
+                                <span>@(string.IsNullOrEmpty(buildStage) ? "Building course structure..." : buildStage)</span>
                             </div>
+                            @if (buildRunning && courseBuild!.Status is BackgroundTaskStatus.Failed or BackgroundTaskStatus.RateLimited)
+                            {
+                                <div class="merge-progress-status">
+                                    <span class="bi bi-arrow-repeat"></span>
+                                    <span>@courseBuild.StatusDisplayName (retrying)@(string.IsNullOrEmpty(courseBuild.LastError) ? "" : $": {courseBuild.LastError}")</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else if (courseBuild?.Status == BackgroundTaskStatus.PermanentlyFailed)
+                    {
+                        <div class="kb-error">
+                            <span class="bi bi-exclamation-triangle"></span>
+                            <span>Course build @courseBuild.StatusDisplayName.ToLowerInvariant()@(string.IsNullOrEmpty(courseBuild.LastError) ? "" : $": {courseBuild.LastError}")</span>
                         </div>
                     }
                     @* Merge Progress Bar *@
@@ -928,11 +946,18 @@ private string resourceContent = "";
     private string? mergeProgressMessage;
     private int mergeProgressPercent;
 
-    // Course-structure build tracking
+    // True only while a build is being prepared and queued; once queued, the queue item is the source of truth.
     private bool isBuildingStructure;
-    private string? buildTaskId;
-    private int buildProgressPercent;
-    private string buildProgressMessage = "";
+
+    private BackgroundQueueItem? CurrentCourseBuild() =>
+        string.IsNullOrEmpty(selectedCourseId)
+            ? null
+            : BackgroundQueueService.GetLatestCourseTask(BackgroundTaskType.CourseStructureBuild, selectedCourseId);
+
+    private bool IsSelectedCourseBuild(BackgroundQueueItem item) =>
+        item.TaskType == BackgroundTaskType.CourseStructureBuild
+        && !string.IsNullOrEmpty(selectedCourseId)
+        && item.CourseId == selectedCourseId;
 
     // Cancel task confirmation
     private bool showCancelConfirmModal;
@@ -1000,7 +1025,7 @@ private string resourceContent = "";
     private async Task BuildCourseStructureAsync()
     {
         if (!await AuthorizedAsync()) return;
-        if (string.IsNullOrEmpty(selectedCourseId) || isBuildingStructure)
+        if (string.IsNullOrEmpty(selectedCourseId) || isBuildingStructure || CurrentCourseBuild() is { IsTerminal: false })
             return;
 
         var course = courses.FirstOrDefault(c => c.Id == selectedCourseId);
@@ -1010,33 +1035,31 @@ private string resourceContent = "";
         try
         {
             isBuildingStructure = true;
-            buildProgressPercent = 0;
-            buildProgressMessage = "Preparing concepts...";
             kbErrorMessage = "";
             StateHasChanged();
 
             // Ensure the aggregated ConceptMapCollection is current before generating structure.
             await CourseService.RebuildCourseConceptMapCollectionAsync(course);
 
-            buildTaskId = BackgroundQueueService.EnqueueCourseStructureBuild(
+            BackgroundQueueService.EnqueueCourseStructureBuild(
                 course.Id, course.Name, course.ConceptMapCollectionId ?? "");
         }
         catch (Exception ex)
         {
-            isBuildingStructure = false;
-            buildProgressMessage = "";
             kbErrorMessage = $"Failed to start course build: {ex.Message}";
             Log.Error($"CourseManagement: Failed to start course build - {ex.Message}", ex);
+        }
+        finally
+        {
+            isBuildingStructure = false;
             StateHasChanged();
         }
     }
 
     private void OnQueueStatusChanged(BackgroundQueueItem item)
     {
-        if (buildTaskId == null || item.Id != buildTaskId)
+        if (!IsSelectedCourseBuild(item))
             return;
-        buildProgressPercent = item.Progress;
-        buildProgressMessage = item.CurrentOperation ?? "";
         InvokeAsync(StateHasChanged);
     }
 
@@ -1046,11 +1069,8 @@ private string resourceContent = "";
         // state, and never let a LoadData failure escape an event handler (it would crash the host).
         _ = InvokeAsync(async () =>
         {
-            if (buildTaskId == null || item.Id != buildTaskId)
+            if (!IsSelectedCourseBuild(item))
                 return;
-            buildTaskId = null;
-            isBuildingStructure = false;
-            buildProgressMessage = "";
             try
             {
                 await LoadData();
@@ -1065,12 +1085,9 @@ private string resourceContent = "";
 
     private void OnQueueTaskError(BackgroundQueueItem item, string error)
     {
-        if (buildTaskId == null || item.Id != buildTaskId)
+        // The build's own status and LastError carry the message, so a transient retry keeps showing progress.
+        if (!IsSelectedCourseBuild(item))
             return;
-        buildTaskId = null;
-        isBuildingStructure = false;
-        buildProgressMessage = "";
-        kbErrorMessage = $"Course build failed: {error}";
         InvokeAsync(StateHasChanged);
     }
 
