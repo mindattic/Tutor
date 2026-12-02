@@ -21,7 +21,7 @@ public sealed class CourseConceptMapService
     private readonly CourseService courseService;
     private readonly ConceptMergeService mergeService;
 
-    private static readonly string MergedMapsDirectory = Path.Combine(
+    private static string MergedMapsDirectory => Path.Combine(
         DataStorageSettings.GetKnowledgeBasesDirectory(), "merged");
 
     public CourseConceptMapService(
