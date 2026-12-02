@@ -115,7 +115,7 @@ public class CoreConceptService
         concepts.Clear();
         try
         {
-            securePreferences.Remove(ConceptsKeyPrefix + currentUserId);
+            await securePreferences.RemoveAsync(ConceptsKeyPrefix + currentUserId);
         }
         catch (Exception ex)
         {

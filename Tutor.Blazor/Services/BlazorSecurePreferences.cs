@@ -67,17 +67,17 @@ public class BlazorSecurePreferences : ISecurePreferences, IDisposable
     }
 
     /// <summary>Removes a preference. A model-name field is Vault-managed/read-only and ignored.</summary>
-    public void Remove(string key)
+    public async Task RemoveAsync(string key)
     {
         if (ModelKeyMap.ContainsKey(key)) return;
 
-        @lock.Wait();
+        await @lock.WaitAsync();
         try
         {
             var next = new Dictionary<string, string>(store);
             next.Remove(key);
             store = next;
-            SaveSync();
+            await SaveAsync();
         }
         finally
         {
@@ -133,19 +133,6 @@ public class BlazorSecurePreferences : ISecurePreferences, IDisposable
         {
             var json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
             await File.WriteAllTextAsync(filePath, json);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[BlazorSecurePreferences] Failed to save preferences: {ex.Message}");
-        }
-    }
-
-    private void SaveSync()
-    {
-        try
-        {
-            var json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(filePath, json);
         }
         catch (Exception ex)
         {
