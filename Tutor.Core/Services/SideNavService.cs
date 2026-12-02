@@ -40,7 +40,7 @@ public sealed class SideNavService
     /// Populates the side nav with the course curriculum (Lessons -> Topics -> Concepts).
     /// This is the Table of Contents view for guided learning.
     /// </summary>
-    public async Task PopulateLearnNavAsync(string? courseId = null, CancellationToken ct = default)
+    public async Task PopulateLearnNavAsync(string userId, string? courseId = null, CancellationToken ct = default)
     {
         var nodes = new List<NavNode>();
 
@@ -66,7 +66,7 @@ public sealed class SideNavService
         }
 
         // Get user progress for this course
-        var progress = await progressService.GetProgressAsync(courseId);
+        var progress = await progressService.GetProgressAsync(courseId, userId);
 
         // Check if course has required components
         if (!course.HasConceptMapCollection || !course.HasCourseStructure)

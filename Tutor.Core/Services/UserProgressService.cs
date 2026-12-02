@@ -11,7 +11,6 @@ namespace Tutor.Core.Services;
 public sealed class UserProgressService
 {
     private const string ProgressKeyPrefix = "USER_PROGRESS_";
-    private const string DefaultUserId = "default";
 
     private readonly ISecurePreferences securePreferences;
 
@@ -33,9 +32,9 @@ public sealed class UserProgressService
     /// <summary>
     /// Gets or creates progress for a course.
     /// </summary>
-    public async Task<UserProgress> GetProgressAsync(string courseId, string? userId = null)
+    public async Task<UserProgress> GetProgressAsync(string courseId, string userId)
     {
-        userId ??= DefaultUserId;
+        ArgumentException.ThrowIfNullOrEmpty(userId);
         var key = GetCacheKey(courseId, userId);
 
         if (cachedProgress.TryGetValue(key, out var cached))
@@ -106,7 +105,7 @@ public sealed class UserProgressService
     /// <summary>
     /// Marks a concept as learned and saves progress.
     /// </summary>
-    public async Task MarkConceptLearnedAsync(string courseId, string conceptId, string? userId = null)
+    public async Task MarkConceptLearnedAsync(string courseId, string conceptId, string userId)
     {
         var progress = await GetProgressAsync(courseId, userId);
         progress.MarkConceptLearned(conceptId);
@@ -116,7 +115,7 @@ public sealed class UserProgressService
     /// <summary>
     /// Marks a concept as visited and saves progress.
     /// </summary>
-    public async Task MarkConceptVisitedAsync(string courseId, string conceptId, string? userId = null)
+    public async Task MarkConceptVisitedAsync(string courseId, string conceptId, string userId)
     {
         var progress = await GetProgressAsync(courseId, userId);
         progress.MarkConceptVisited(conceptId);
@@ -126,7 +125,7 @@ public sealed class UserProgressService
     /// <summary>
     /// Updates the user's current position and saves progress.
     /// </summary>
-    public async Task SetPositionAsync(string courseId, string? chapterId, string? conceptId, string? userId = null)
+    public async Task SetPositionAsync(string courseId, string? chapterId, string? conceptId, string userId)
     {
         var progress = await GetProgressAsync(courseId, userId);
         progress.SetPosition(chapterId, conceptId);
@@ -136,7 +135,7 @@ public sealed class UserProgressService
     /// <summary>
     /// Gets the learned concept IDs for a course.
     /// </summary>
-    public async Task<List<string>> GetLearnedConceptsAsync(string courseId, string? userId = null)
+    public async Task<List<string>> GetLearnedConceptsAsync(string courseId, string userId)
     {
         var progress = await GetProgressAsync(courseId, userId);
         return progress.LearnedConceptIds.ToList();
@@ -145,9 +144,9 @@ public sealed class UserProgressService
     /// <summary>
     /// Clears all progress for a course.
     /// </summary>
-    public async Task ClearProgressAsync(string courseId, string? userId = null)
+    public async Task ClearProgressAsync(string courseId, string userId)
     {
-        userId ??= DefaultUserId;
+        ArgumentException.ThrowIfNullOrEmpty(userId);
         var key = GetCacheKey(courseId, userId);
         
         cachedProgress.TryRemove(key, out _);
@@ -168,10 +167,10 @@ public sealed class UserProgressService
     /// <summary>
     /// Gets progress for all courses the user has started.
     /// </summary>
-    public async Task<List<UserProgress>> GetAllProgressAsync(string? userId = null)
+    public async Task<List<UserProgress>> GetAllProgressAsync(string userId)
     {
         // Return cached progress for the user
-        userId ??= DefaultUserId;
+        ArgumentException.ThrowIfNullOrEmpty(userId);
         return cachedProgress.Values
             .Where(p => p.UserId == userId)
             .ToList();

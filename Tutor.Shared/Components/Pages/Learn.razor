@@ -1,6 +1,8 @@
 ﻿@page "/learn"
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using MindAttic.Authentication
 @using Tutor.Core.Services
 @using Tutor.Core.Models
 @inject CourseService CourseService
@@ -15,19 +17,24 @@
 </div>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     private Course? activeCourse;
     private string? startTopic;
     private bool autoStartLesson;
     private LearnTabs? learnTabs;
+    private string? userId;
 
     protected override async Task OnInitializedAsync()
     {
         // [Authorize] + AuthorizeRouteView guarantee an authenticated user here.
         activeCourse = await CourseService.GetActiveCourseAsync();
-        
+        userId = await GetUserIdAsync();
+
         // Set up side nav for Learn tab
         UiState.SetActiveTab(TopTab.Learn);
-        await SideNavService.PopulateLearnNavAsync(activeCourse?.Id);
+        if (userId != null)
+            await SideNavService.PopulateLearnNavAsync(userId, activeCourse?.Id);
 
         // Subscribe to node selection
         UiState.OnNodeSelected += HandleNodeSelected;
@@ -59,9 +66,9 @@
             autoStartLesson = true;
             
             // Mark as visited
-            if (activeCourse != null)
+            if (activeCourse != null && userId != null)
             {
-                _ = ProgressService.MarkConceptVisitedAsync(activeCourse.Id, concept.Id);
+                _ = ProgressService.MarkConceptVisitedAsync(activeCourse.Id, concept.Id, userId);
             }
 
             InvokeAsync(StateHasChanged);
@@ -71,5 +78,13 @@
     public void Dispose()
     {
         UiState.OnNodeSelected -= HandleNodeSelected;
+    }
+
+    // MindAttic.Authentication user id (AuthUser.Id, ma:uid) of the signed-in user (TUT-T177).
+    private async Task<string?> GetUserIdAsync()
+    {
+        if (AuthState is null) return null;
+        var user = (await AuthState).User;
+        return user.FindFirst(MaClaims.UserId)?.Value ?? user.Identity?.Name;
     }
 }

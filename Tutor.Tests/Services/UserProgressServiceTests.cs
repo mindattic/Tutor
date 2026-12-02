@@ -5,18 +5,20 @@ namespace Tutor.Tests.Services;
 
 public class UserProgressServiceTests
 {
+    private const string TestUserId = "user1";
+
     [Test]
     public async Task GetProgressAsync_NoStoredRecord_CreatesAndPersistsDefault()
     {
         var prefs = new FakeSecurePreferences();
         var sut = new UserProgressService(prefs);
 
-        var progress = await sut.GetProgressAsync("course1");
+        var progress = await sut.GetProgressAsync("course1", TestUserId);
 
         Assert.That(progress.CourseId, Is.EqualTo("course1"));
-        Assert.That(progress.UserId, Is.EqualTo("default"));
+        Assert.That(progress.UserId, Is.EqualTo(TestUserId));
         Assert.That(progress.LearnedConceptIds, Is.Empty);
-        Assert.That(prefs.ContainsKey("USER_PROGRESS_default_course1"), Is.True);
+        Assert.That(prefs.ContainsKey($"USER_PROGRESS_{TestUserId}_course1"), Is.True);
     }
 
     [Test]
@@ -24,14 +26,14 @@ public class UserProgressServiceTests
     {
         var prefs = new FakeSecurePreferences();
         var sut = new UserProgressService(prefs);
-        var progress = await sut.GetProgressAsync("course1");
+        var progress = await sut.GetProgressAsync("course1", TestUserId);
         progress.CurrentChapterId = "chapter1";
         progress.MarkConceptLearned("concept1");
 
         await sut.SaveProgressAsync(progress);
 
         var reloaded = new UserProgressService(prefs);
-        var fetched = await reloaded.GetProgressAsync("course1");
+        var fetched = await reloaded.GetProgressAsync("course1", TestUserId);
 
         Assert.That(fetched.CurrentChapterId, Is.EqualTo("chapter1"));
         Assert.That(fetched.LearnedConceptIds, Is.EquivalentTo(new[] { "concept1" }));
@@ -43,8 +45,8 @@ public class UserProgressServiceTests
         var prefs = new FakeSecurePreferences();
         var sut = new UserProgressService(prefs);
 
-        await sut.MarkConceptLearnedAsync("course1", "concept1");
-        var progress = await sut.GetProgressAsync("course1");
+        await sut.MarkConceptLearnedAsync("course1", "concept1", TestUserId);
+        var progress = await sut.GetProgressAsync("course1", TestUserId);
 
         Assert.That(progress.IsConceptLearned("concept1"), Is.True);
         Assert.That(progress.IsConceptVisited("concept1"), Is.True);
@@ -56,8 +58,8 @@ public class UserProgressServiceTests
         var prefs = new FakeSecurePreferences();
         var sut = new UserProgressService(prefs);
 
-        await sut.MarkConceptVisitedAsync("course1", "concept1");
-        var progress = await sut.GetProgressAsync("course1");
+        await sut.MarkConceptVisitedAsync("course1", "concept1", TestUserId);
+        var progress = await sut.GetProgressAsync("course1", TestUserId);
 
         Assert.That(progress.IsConceptVisited("concept1"), Is.True);
         Assert.That(progress.IsConceptLearned("concept1"), Is.False);
@@ -69,8 +71,8 @@ public class UserProgressServiceTests
         var prefs = new FakeSecurePreferences();
         var sut = new UserProgressService(prefs);
 
-        await sut.SetPositionAsync("course1", "chapter2", "concept5");
-        var progress = await sut.GetProgressAsync("course1");
+        await sut.SetPositionAsync("course1", "chapter2", "concept5", TestUserId);
+        var progress = await sut.GetProgressAsync("course1", TestUserId);
 
         Assert.That(progress.CurrentChapterId, Is.EqualTo("chapter2"));
         Assert.That(progress.CurrentConceptId, Is.EqualTo("concept5"));
@@ -81,13 +83,13 @@ public class UserProgressServiceTests
     {
         var prefs = new FakeSecurePreferences();
         var sut = new UserProgressService(prefs);
-        await sut.MarkConceptLearnedAsync("course1", "concept1");
+        await sut.MarkConceptLearnedAsync("course1", "concept1", TestUserId);
 
-        await sut.ClearProgressAsync("course1");
+        await sut.ClearProgressAsync("course1", TestUserId);
 
-        Assert.That(prefs.ContainsKey("USER_PROGRESS_default_course1"), Is.False);
+        Assert.That(prefs.ContainsKey($"USER_PROGRESS_{TestUserId}_course1"), Is.False);
 
-        var fresh = await sut.GetProgressAsync("course1");
+        var fresh = await sut.GetProgressAsync("course1", TestUserId);
         Assert.That(fresh.LearnedConceptIds, Is.Empty);
     }
 

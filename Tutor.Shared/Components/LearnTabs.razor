@@ -1,5 +1,7 @@
 @using Tutor.Core.Models
 @using Tutor.Core.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using MindAttic.Authentication
 @inject CourseService CourseService
 @inject ConceptMapStorageService ConceptMapStorageService
 @inject QuizService QuizService
@@ -143,11 +145,14 @@
 
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     [Parameter] public string? StartTopic { get; set; }
     [Parameter] public bool AutoStartLesson { get; set; }
 
     private LearnTab activeTab = LearnTab.Chat;
     private Course? activeCourse;
+    private string? currentUserId;
     private Chat? chatComponent;
     private int conceptCount;
     private HashSet<string> learnedConcepts = [];
@@ -162,6 +167,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        currentUserId = await GetCurrentUserIdAsync();
         activeCourse = await CourseService.GetActiveCourseAsync();
         pendingChatTopic = StartTopic;
         autoStartLesson = AutoStartLesson;
@@ -312,9 +318,9 @@
     /// </summary>
     private async Task HandleSectionQuizCompleted(QuizResult result)
     {
-        if (currentSection != null && activeCourse != null)
+        if (currentSection != null && activeCourse != null && currentUserId != null)
         {
-            var progress = await ProgressService.GetProgressAsync(activeCourse.Id);
+            var progress = await ProgressService.GetProgressAsync(activeCourse.Id, currentUserId);
             progress.RecordTopicQuiz(currentSection.Id, currentSection.Title,
                 (int)Math.Round(result.ScorePercentage));
             if (result.Passed)
@@ -325,6 +331,14 @@
         // Clear section quiz context
         currentSection = null;
         currentSectionConceptIds = []; // never Clear(): the list is the Section's own ConceptIds
+    }
+
+    // MindAttic.Authentication user id (AuthUser.Id, ma:uid) of the signed-in user (TUT-T177).
+    private async Task<string?> GetCurrentUserIdAsync()
+    {
+        if (AuthState is null) return null;
+        var user = (await AuthState).User;
+        return user.FindFirst(MaClaims.UserId)?.Value ?? user.Identity?.Name;
     }
 
     /// <summary>

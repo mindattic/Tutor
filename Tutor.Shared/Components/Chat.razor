@@ -600,8 +600,21 @@ private bool showKnowledgeBaseExplorer;
 
 [Inject] private IJSRuntime JS { get; set; } = default!;
 
+// MindAttic.Authentication user id (AuthUser.Id, ma:uid) of the signed-in user, resolved
+// once at init (TUT-T177): every progress read/write is attributed to this user, never a
+// shared default.
+private string? currentUserId;
+
+private async Task<string?> GetCurrentUserIdAsync()
+{
+    if (AuthState is null) return null;
+    var user = (await AuthState).User;
+    return user.FindFirst(MindAttic.Authentication.MaClaims.UserId)?.Value ?? user.Identity?.Name;
+}
+
 protected override async Task OnInitializedAsync()
 {
+    currentUserId = await GetCurrentUserIdAsync();
     await LoadAvailableCourses();
     await LoadCourseState();
     await LoadLessonStateAsync();
@@ -974,10 +987,13 @@ Make sure to include ""{topicName}"" or a very similar topic name.";
             
             // Mark section as visited; TeachCurrentTopic records the spiral teaching once.
             var sectionId = UnitAt(currentLessonIndex)?.Id ?? $"topic-{currentLessonIndex}";
-            var progress = await ProgressService.GetProgressAsync(activeCourse.Id);
-            progress.MarkSectionVisited(sectionId);
-            await ProgressService.SaveProgressAsync(progress);
-            
+            if (currentUserId != null)
+            {
+                var progress = await ProgressService.GetProgressAsync(activeCourse.Id, currentUserId);
+                progress.MarkSectionVisited(sectionId);
+                await ProgressService.SaveProgressAsync(progress);
+            }
+
             // Reading timer will be started after AI response in SendAsyncInternal
             await TeachCurrentTopic();
             return;
@@ -1011,10 +1027,13 @@ Make sure to include ""{topicName}"" or a very similar topic name.";
 
         // Mark new section as visited; TeachCurrentTopic records the spiral teaching once.
         var newSectionId = UnitAt(currentLessonIndex)?.Id ?? $"topic-{currentLessonIndex}";
-        var newProgress = await ProgressService.GetProgressAsync(activeCourse.Id);
-        newProgress.MarkSectionVisited(newSectionId);
-        await ProgressService.SaveProgressAsync(newProgress);
-        
+        if (currentUserId != null)
+        {
+            var newProgress = await ProgressService.GetProgressAsync(activeCourse.Id, currentUserId);
+            newProgress.MarkSectionVisited(newSectionId);
+            await ProgressService.SaveProgressAsync(newProgress);
+        }
+
         // Reading timer will be started after AI response in SendAsyncInternal
         await TeachCurrentTopic(enrichWithLearned);
     }
@@ -1057,9 +1076,9 @@ Make sure to include ""{topicName}"" or a very similar topic name.";
         // CourseStructure section id when the course is built, else a title slug).
         var spiralLevel = enrichWithLearned ? 2 : 1;
         int? lastQuizScore = null;
-        if (activeCourse != null)
+        if (activeCourse != null && currentUserId != null)
         {
-            var progress = await ProgressService.GetProgressAsync(activeCourse.Id);
+            var progress = await ProgressService.GetProgressAsync(activeCourse.Id, currentUserId);
             spiralLevel = progress.RecordTopicTaught(unit.Id, unit.Title);
             lastQuizScore = progress.TopicMastery.TryGetValue(unit.Id, out var mastery)
                 ? mastery.LastQuizScorePct
@@ -1246,7 +1265,7 @@ Explain clearly, then at the end suggest THREE natural follow-up questions the s
     /// </summary>
     private async Task RecordQuizMasteryAsync(string quizSummaryText)
     {
-        if (activeCourse == null || quizAttributionTopics.Count == 0)
+        if (activeCourse == null || quizAttributionTopics.Count == 0 || currentUserId == null)
             return;
 
         if (!TryParseQuizPercent(quizSummaryText, out var pct))
@@ -1255,7 +1274,7 @@ Explain clearly, then at the end suggest THREE natural follow-up questions the s
             return;
         }
 
-        var progress = await ProgressService.GetProgressAsync(activeCourse.Id);
+        var progress = await ProgressService.GetProgressAsync(activeCourse.Id, currentUserId);
         foreach (var topic in quizAttributionTopics)
         {
             var key = NormalizeTopicKey(topic);
@@ -2394,13 +2413,14 @@ The questions should be specific and relevant to what you just explained, not ge
         var wasRunning = readingTimer?.Enabled == true;
         readingTimer?.Stop();
 
-        if (wasRunning && activeCourse != null && isLessonMode && hasStartedLearning && currentLessonIndex < lessonTopics.Count)
+        if (wasRunning && activeCourse != null && currentUserId != null && isLessonMode && hasStartedLearning && currentLessonIndex < lessonTopics.Count)
         {
             // Wall-clock elapsed is the one source of truth; the per-second ticks only drive the display.
             var elapsedSeconds = Math.Max(0, (int)(DateTime.UtcNow - sectionStartTime).TotalSeconds);
             currentSectionReadingSeconds = elapsedSeconds;
 
             var courseId = activeCourse.Id;
+            var userId = currentUserId;
             // Section ID = the unit's stable id (real section id when the course is built)
             var sectionId = UnitAt(currentLessonIndex)?.Id ?? $"topic-{currentLessonIndex}";
             var targetReadingTime = useCalculatedReadingTime ? calculatedReadingTimeSeconds : minimumReadingTimeSeconds;
@@ -2409,7 +2429,7 @@ The questions should be specific and relevant to what you just explained, not ge
             {
                 try
                 {
-                    var progress = await ProgressService.GetProgressAsync(courseId);
+                    var progress = await ProgressService.GetProgressAsync(courseId, userId);
                     progress.RecordSectionTime(sectionId, elapsedSeconds);
                     if (elapsedSeconds >= targetReadingTime)
                     {

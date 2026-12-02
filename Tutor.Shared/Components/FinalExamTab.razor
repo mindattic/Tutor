@@ -188,10 +188,10 @@
 
             if (_structure != null)
             {
-                var progress = await ProgressService.GetProgressAsync(CourseId);
+                var (userId, _) = await GetCurrentUserAsync();
+                var progress = await ProgressService.GetProgressAsync(CourseId, userId);
                 _eligible = FinalExamService.IsEligible(_structure, progress);
                 // Surface an already-earned certificate.
-                var (userId, _) = await GetCurrentUserAsync();
                 _certificate = await CertificateService.GetForCourseAsync(userId, CourseId);
             }
             _currentQuestion = QuizService.GetCurrentQuestion();
@@ -206,13 +206,15 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     // Current user from the MindAttic.Authentication principal: id = AuthUser.Id (ma:uid),
-    // name = UserName (ClaimTypes.Name). Falls back when unauthenticated (shouldn't happen here).
+    // name = UserName (ClaimTypes.Name). [Authorize] on the Learn page guarantees an
+    // authenticated user reaches this component, so the user id is never a shared default
+    // (TUT-T177).
     private async Task<(string userId, string studentName)> GetCurrentUserAsync()
     {
-        if (AuthState is null) return ("default", "Student");
-        var user = (await AuthState).User;
-        return (user.FindFirst(MaClaims.UserId)?.Value ?? "default",
-                user.Identity?.Name ?? "Student");
+        var user = AuthState is null ? null : (await AuthState).User;
+        var userId = user?.FindFirst(MaClaims.UserId)?.Value ?? user?.Identity?.Name
+            ?? throw new InvalidOperationException("FinalExamTab: no authenticated user id for progress.");
+        return (userId, user?.Identity?.Name ?? "Student");
     }
 
     private async Task StartExam()
@@ -297,12 +299,12 @@
     {
         if (string.IsNullOrEmpty(CourseId) || _course == null) return;
 
-        var progress = await ProgressService.GetProgressAsync(CourseId);
+        var (userId, studentName) = await GetCurrentUserAsync();
+        var progress = await ProgressService.GetProgressAsync(CourseId, userId);
         var completed = FinalExamService.ApplyResult(progress, result);
         if (completed)
         {
             await ProgressService.SaveProgressAsync(progress);
-            var (userId, studentName) = await GetCurrentUserAsync();
             _certificate = await CertificateService.IssueAsync(userId, studentName, _course, result);
         }
     }
