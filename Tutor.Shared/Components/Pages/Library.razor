@@ -232,17 +232,28 @@
 
     private async Task ToggleAsync(InstalledCourse row)
     {
-        await AsAdminAsync(user => row.Enabled
-            ? AdminActions.UnloadAsync(user, row.CourseId)
-            : AdminActions.LoadAsync(user, row.CourseId));
+        var changed = true;
+        var authorized = await AsAdminAsync(async user => changed = row.Enabled
+            ? await AdminActions.UnloadAsync(user, row.CourseId)
+            : await AdminActions.LoadAsync(user, row.CourseId));
+        if (authorized && !changed)
+            Fail($"'{row.Name}' is no longer in the library; another admin must have already changed it.");
         await RefreshListAsync();
     }
 
     private async Task RemoveAsync(InstalledCourse row)
     {
-        if (!await AsAdminAsync(user => AdminActions.RemoveAsync(user, row.CourseId))) return;
-        statusMessage = $"Removed '{row.Name}' and all of its data.";
-        isError = false;
+        CourseDeletePlan? plan = null;
+        if (!await AsAdminAsync(async user => plan = await AdminActions.RemoveAsync(user, row.CourseId))) return;
+        if (plan == null)
+        {
+            Fail($"'{row.Name}' is no longer in the library; another admin must have already removed it.");
+        }
+        else
+        {
+            statusMessage = $"Removed '{row.Name}' and all of its data.";
+            isError = false;
+        }
         await RefreshListAsync();
     }
 
