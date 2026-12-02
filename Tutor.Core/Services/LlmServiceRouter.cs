@@ -62,8 +62,9 @@ public sealed class LlmServiceRouter : ILlmService
         {
             return ResolveService(settings.Current.ActiveModel);
         }
-        catch
+        catch (InvalidOperationException ex)
         {
+            Log.Error($"LlmRouter: Failed to resolve '{settings.Current.ActiveModel}' service, falling back to OpenAI - {ex.Message}", ex);
             return serviceProvider.GetRequiredService<OpenAIService>();
         }
     }
