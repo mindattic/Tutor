@@ -16,9 +16,9 @@ portable `.tutor` bundle.
 
 ## 2. The milestone: Tutor 1.0 Local Release {#milestone}
 - **Milestone:** MS-11, "Tutor 1.0 Local Release"
-- **Published means:** an internal app deployed by `run.ps1` to `R:\MindAttic\Apps\Tutor\Debug` and `\Release`,
+- **Published means:** an internal app deployed by `run.ps1` to `<Release folder>\Tutor` (Release),
   signing in against local SQL Server. No hosted site (Azure was decommissioned 2026-11-26).
-- **The natural stopping point:** Tutor runs from R: with no Azure configuration left; several people signed in to
+- **The natural stopping point:** Tutor runs from the Release folder with no Azure configuration left; several people signed in to
   the same local instance each keep their own progress, quiz, lesson and certificate; an author can upload a
   document in the web app and build a course from it without the CLI; the open correctness bugs from the last bug
   hunts are fixed; and the services most likely to lose data or stall a build have NUnit coverage. That closes the
@@ -28,7 +28,7 @@ portable `.tutor` bundle.
 ## 3. Done when (acceptance checks)
 Each line is also a `tickets milestone check` (build | exists | harness | signoff).
 1. build â€” `dotnet build Tutor.slnx` builds clean on main.
-2. exists â€” `R:\MindAttic\Apps\Tutor\Release` holds a deployed Tutor that starts against local SQL.
+2. exists â€” `<Release folder>\Tutor` holds a deployed Tutor that starts against local SQL.
 3. signoff â€” the owner, signed in as two different users, uploads a document, builds a course from it in the web
    app, and works a lesson, quiz and final exam with separate progress for each user.
 

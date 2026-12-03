@@ -32,7 +32,7 @@ on an engine that is tested, maintainable and shows what the LLM work costs.
 
 ### 2.2 Never in the product
 - **Hosted deployment** (Azure, Hetzner, a custom domain, deploy workflows, deploy slots, host health probes): Azure was
-  decommissioned 2026-11-26; Tutor runs locally from `R:\MindAttic\Apps\Tutor`.
+  decommissioned 2026-11-26; Tutor runs locally from `<Release folder>\Tutor`.
 - **Multi-tenant SaaS and scale-out** (per-tenant isolation, several instances, Azure SignalR): one host serves one
   owner's group (BIBLE §3).
 - **A SQL or blob course store, or a vector database**: courses stay file-based; those were for hosting.
@@ -153,7 +153,7 @@ The legacy story IDs (`TUT-US-*`) in `USER_STORIES.md` are cited as evidence.
 #### F6.1 Local data store — TUT-T162 — MS-11
 - TUT-T137 Remove the Azure SQL fallback, Key Vault references and `azure-deploy.yml`; every environment uses local SQL.
 #### F6.2 Installed like every app — TUT-T163 — MS-11
-- TUT-T138 `run.ps1` Redeploy puts Debug and Release under `R:\MindAttic\Apps\Tutor` and both start.
+- TUT-T138 `run.ps1` Redeploy puts the Release build in `<Release folder>\Tutor` and it starts.
 #### F6.3 Docs describe the local app — TUT-T164 — MS-11
 - TUT-T21 `docs/overview.md` describes the local-only setup. TUT-T185 BIBLE §6.1 and §7 match local SQL and MS-11.
 #### F6.4 Keys and failover from the platform — TUT-T173 — MS-11
@@ -262,7 +262,7 @@ The legacy story IDs (`TUT-US-*`) in `USER_STORIES.md` are cited as evidence.
 - **S15.4.2 Docs current and owner sign-off for 3.0** — TUT-T300. The owner signs off the finished product.
 
 ## 5. Non-functional requirements
-- **Platform:** .NET 10; Blazor Server host and `tutor` CLI on Windows; deployed by `run.ps1` to `R:\MindAttic\Apps\Tutor`.
+- **Platform:** .NET 10; Blazor Server host and `tutor` CLI on Windows; deployed by `run.ps1` to `<Release folder>\Tutor`.
 - **Data:** course data file-based under `%LocalAppData%\Tutor`, written atomically (temp file and replace); auth on
   local SQL Server (`ConnectionStrings:TutorAuth`).
 - **Security:** sign-in through MindAttic.Authentication; admin actions re-checked on the server; credentials only
