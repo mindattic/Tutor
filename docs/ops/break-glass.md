@@ -1,14 +1,23 @@
 # Break-glass: recovering a locked-out Tutor admin
 
-Use this when the only person who can manage accounts cannot sign in to the hosted site
-(`https://mindattic-tutor.azurewebsites.net`). Passwords are stored only as Argon2id hashes with a pepper,
-so nobody can read a password back. Every step below replaces a credential instead. Try the steps in order
-and stop at the first one that works.
+Use this when the only person who can manage accounts cannot sign in to Tutor. Tutor runs on the owner's own
+machines (`run.ps1`, `https://localhost:7200`); there is no hosted site since Azure was decommissioned on
+2026-11-26 (MAT-T297). Passwords are stored only as Argon2id hashes with a pepper, so nobody can read a password
+back. Every step below replaces a credential instead. Try the steps in order and stop at the first one that works.
 
-Accounts and sign-in live in the Azure SQL database `TutorAuth` (the server is in
-`Tutor.Blazor/appsettings.json`, `ConnectionStrings:TutorAuth`). Signing in to it uses Microsoft Entra ID,
-so these steps need an Entra account with access to that database, such as the owner's. Run SQL from the
-Azure portal's query editor for the database, or `sqlcmd -G` with the owner's Entra login.
+Accounts and sign-in live in the `TutorAuth` database on the shared SQL Server on `mindattic-01`, the mesh's
+server, reached by its tailnet name (M.ORCH-T3203). Tutor opens it through `ConnectionStrings:TutorAuth`, which
+MindAttic Vault supplies from its Databases entry `TutorAuth` (Tutor's switch to that entry is TUT-T322). The
+steps below run SQL as Tutor's own login, `app_tutor`, which is `db_owner` in `TutorAuth` and nowhere else:
+
+- Run it from a mesh node that holds the credential: its Vault Databases entry `TutorAuth` (server, database,
+  login) and the password sealed for that Windows user in `%APPDATA%\MindAttic\Mesh\db-app-tutor.json`.
+  `orchestrator mesh db connect-string TutorAuth` shows the connection with the password masked, to check it.
+  The Orchestrator's `docs/MESH_OPERATIONS.md` ("App logins on mindattic-01") explains how the login is made.
+- Use SQL Server Management Studio, or `sqlcmd` with the password in the `SQLCMDPASSWORD` environment variable,
+  never `-P`. Do not paste the password or a connection string holding it into a ticket, a chat or a file.
+- If no node has the credential, provision the login again (`orchestrator db provision tutor --database
+  TutorAuth`); that makes a new password and hands it to every mesh node.
 
 ## 1. Another admin is available
 
@@ -45,7 +54,8 @@ WHERE Id = @u;   -- the new stamp ends every existing session for that account
 
 ## 5. The password is lost and no other admin or reset email is available
 
-The hosted site has no SMTP yet, so "Forgot password?" sends nothing there. Instead, give the account a
+"Forgot password?" sends a reset link only when Vault's `Notifications` bucket holds a complete `email`
+entry (SMTP host, port, user, password, sender); without it nothing is sent. Then give the account a
 temporary password in the legacy format the library still accepts. It is rehashed to Argon2id at the
 next sign-in, and the user must choose a new password straight away.
 
@@ -73,21 +83,16 @@ next sign-in, and the user must choose a new password straight away.
 
 ## 6. Turning the admin two-factor requirement off for a while
 
-If enrolment itself is broken, an operator can turn the requirement off in Tutor's settings.
-Locally, that is MindAttic Vault's Tutor tab, setting `auth` > `Mfa` > `RequireForAdmin`. On the host,
-it is the `requireForAdmin` value under `auth` > `mfa` in `C:\home\data\MindAtticLocal\Tutor\settings.json`
-(edit it with the App Service's Kudu console). Do not set it as an App Service setting instead: any
-`MindAttic__Settings__Tutor__*` setting makes Tutor read all its settings from App Service configuration
-and ignore that file. Restart the site after the change, and turn the requirement back on once the admin
-has enrolled.
+If enrolment itself is broken, an operator can turn the requirement off in Tutor's settings: MindAttic Vault's
+Tutor tab, setting `auth` > `Mfa` > `RequireForAdmin`. Restart Tutor after the change, and turn the requirement
+back on once the admin has enrolled.
 
 ## 7. Nothing else works: the empty-table bootstrap
 
-`AuthBootstrapper` seeds an `admin` account with the Vault secret `Security:bootstrap-token`, but only
-when the `AuthUsers` table is empty. Emptying the table deletes every account, so use this only on a
-fresh database. Add the token to Key Vault and reference it from an App Service setting named like the
-existing `MindAttic__Vault__Security__pepperv1` one, restart, sign in as `admin`, change the password, then
-remove the setting and rotate the secret.
+`AuthBootstrapper` seeds an `admin` account with the secret `bootstrap-token` from Vault's `Security` bucket,
+but only when the `AuthUsers` table is empty. Emptying the table deletes every account, so use this only on a
+fresh database. Put a long random token in that Vault entry, restart Tutor, sign in as `admin` with it, change
+the password, then remove the entry from Vault.
 
 ## After any break-glass step
 
