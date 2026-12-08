@@ -202,7 +202,7 @@ tutor build-course <dir-or-zip> --export "Courses/My Course.tutor"
 ## Configuration
 
 - Course data is file-based under `%LocalAppData%\Tutor` (concept maps, knowledge graphs, vector store, LSH, course structures, logs). Individual folders can be redirected through `data-storage.settings.json` (`DataStorageSettings`). The CLI and the Blazor app share this folder.
-- The sign-in database connection string is read from `ConnectionStrings:TutorAuth` in configuration, then the `ConnectionStrings__TutorAuth` environment variable, then falls back to the `TutorAuth` database on local SQL Server (LocalDB); Azure SQL was decommissioned 2026-11-26 and nothing here calls `az login`.
+- The sign-in database connection string is read from `ConnectionStrings:TutorAuth` in configuration, then the `ConnectionStrings__TutorAuth` environment variable, then falls back to the MindAttic Vault Databases entry `TutorAuth` (`%APPDATA%\MindAttic\Databases\providers.json`, login `app_tutor` on mindattic-01); there is no LocalDB fallback, and a missing entry fails with one line naming it (TUT-T322).
 - LLM keys resolve through MindAttic.Vault: `%APPDATA%\MindAttic\LLM\providers.json` layered under environment variables (`MindAttic:Vault:LLM:*`), so the CLI uses the same keys as every other MindAttic app. Per-provider key pools are managed with `tutor keys`, the MCP server, or the Settings page.
 - Data Protection keys, which protect the auth session cookie, are kept on disk at `%APPDATA%\MindAttic\DataProtection\Tutor`; `run.ps1` always launches Tutor in the Development environment, so there is no Azure Blob Storage or Key Vault involved.
 

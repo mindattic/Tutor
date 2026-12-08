@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using MindAttic.Authentication.Data;
 using MindAttic.Authentication.Entities;
+using MindAttic.Vault.Databases;
 
 namespace Tutor.Core.Data;
 
@@ -33,14 +34,30 @@ public sealed class TutorAuthDbContext(DbContextOptions<TutorAuthDbContext> opti
 /// <summary>Design-time factory so <c>dotnet ef migrations add … --context TutorAuthDbContext</c> works.</summary>
 public sealed class TutorAuthDbContextFactory : IDesignTimeDbContextFactory<TutorAuthDbContext>
 {
+    /// <summary>The MindAttic Vault Databases entry of the sign-in database (login <c>app_tutor</c> on mindattic-01).</summary>
+    public const string VaultEntry = "TutorAuth";
+
+    private const string ApplicationName = "Tutor";
+
     /// <summary>
-    /// The sign-in database when nothing else is configured: <c>TutorAuth</c> on local SQL Server
-    /// (LocalDB), the same instance <c>appsettings.Development.json</c> points at. Azure SQL was
-    /// decommissioned 2026-11-26 (MAT-T297); every environment uses local SQL Server now.
+    /// The sign-in database when nothing else is configured: the Vault Databases entry <see cref="VaultEntry"/>
+    /// (<c>%APPDATA%\MindAttic\Databases\providers.json</c>, server mindattic-01, password sealed in the entry's
+    /// <c>passwordFile</c>). There is no LocalDB fallback (TUT-T322): a missing entry throws, naming what to add.
+    /// A host that runs elsewhere still gets its own connection string through <c>ConnectionStrings:TutorAuth</c>
+    /// or the <c>ConnectionStrings__TutorAuth</c> environment variable, which win over this.
     /// </summary>
-    public const string DefaultConnectionString =
-        "Server=(localdb)\\MSSQLLocalDB;Database=TutorAuth;Integrated Security=True;" +
-        "TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True;Connect Timeout=60;";
+    public static string DefaultConnectionString
+    {
+        get
+        {
+            var resolved = DatabaseRegistry.Default.Resolve(VaultEntry, ApplicationName);
+            if (string.IsNullOrWhiteSpace(resolved))
+                throw new InvalidOperationException(
+                    $"No connection string for Tutor's sign-in database: add the Databases entry '{VaultEntry}' to the MindAttic Vault " +
+                    $"(%APPDATA%\\MindAttic\\Databases\\providers.json, server mindattic-01) or set ConnectionStrings__TutorAuth.");
+            return resolved.TrimEnd(';') + ";MultipleActiveResultSets=True;Connect Timeout=60;";
+        }
+    }
 
     public TutorAuthDbContext CreateDbContext(string[] args)
     {
