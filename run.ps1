@@ -47,6 +47,7 @@ $Override = @{
     Exe         = 'Tutor.Blazor.exe'
     DebugArgs   = @('--environment', 'Development', '--urls', 'https://localhost:7200;http://localhost:5200')
     ReleaseArgs = @('--environment', 'Development', '--urls', 'https://localhost:7200;http://localhost:5200')
+    OpenUrl     = 'https://localhost:7200'               # the Release launcher (start.bat) opens this once the port answers (MAT-T705)
     Plan        = @{ Kind = 'dotnet'; Projects = @("$PSScriptRoot\Tutor.Blazor\Tutor.Blazor.csproj") }
 }
 function Find-DeployLib {
